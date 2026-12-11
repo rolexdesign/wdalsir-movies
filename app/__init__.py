@@ -31,9 +31,21 @@ def create_app(config_object: type = Config) -> Flask:
     register_blueprints(app)
 
     # --- frontend ------------------------------------------------------
+    def render_index() -> str:
+        """Serve the SPA shell with the configured default language baked in."""
+        lang = app.config.get("DEFAULT_LANGUAGE", "ar")
+        direction = "rtl" if lang == "ar" else "ltr"
+        html = (FRONTEND_DIR / "index.html").read_text(encoding="utf-8")
+        html = html.replace('<html lang="ar" dir="rtl">', f'<html lang="{lang}" dir="{direction}">')
+        html = html.replace(
+            '<script src="js/i18n.js"></script>',
+            f'<script>window.WDALSIR_DEFAULT_LANG = "{lang}";</script>\n  <script src="js/i18n.js"></script>',
+        )
+        return html
+
     @app.get("/")
     def index():
-        return send_from_directory(str(FRONTEND_DIR), "index.html")
+        return render_index()
 
     @app.get("/<path:path>")
     def static_or_spa(path: str):
@@ -42,7 +54,7 @@ def create_app(config_object: type = Config) -> Flask:
             return send_from_directory(str(FRONTEND_DIR), path)
         if path.startswith("api/"):
             return jsonify({"error": "not_found", "path": path}), 404
-        return send_from_directory(str(FRONTEND_DIR), "index.html")
+        return render_index()
 
     @app.errorhandler(HTTPException)
     def handle_http_error(exc: HTTPException):

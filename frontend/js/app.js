@@ -73,7 +73,7 @@ function sectionMarkup(row) {
     <section class="section">
       <div class="section-head">
         <h2>${t(`cat.${row.category}`)}<span> · ${UI.mediaLabel(row.media_type)}</span></h2>
-        <a href="#/${route}?category=${row.category}">${t("common.seeAll", { name: UI.mediaLabel(row.media_type) })}</a>
+        <a href="#/${route}?category=${row.category}">${t(`seeAll.${row.media_type}`)}</a>
       </div>
       ${UI.row(row.items)}
     </section>`;

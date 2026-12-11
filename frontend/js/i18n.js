@@ -20,6 +20,9 @@ const I18N = {
     "common.loadMore": "المزيد",
     "common.retry": "حاول تاني",
     "common.seeAll": "كل {name}",
+    "seeAll.movie": "كل الأفلام",
+    "seeAll.series": "كل المسلسلات",
+    "seeAll.anime": "كل الأنمي",
     "common.error": "حصلت مشكلة في التحميل.",
     "common.notFound": "ما لقينا الصفحة المطلوبة.",
     "common.minutes": "دقيقة",
@@ -135,6 +138,9 @@ const I18N = {
     "common.loadMore": "Load more",
     "common.retry": "Try again",
     "common.seeAll": "All {name}",
+    "seeAll.movie": "All movies",
+    "seeAll.series": "All series",
+    "seeAll.anime": "All anime",
     "common.error": "Something went wrong while loading.",
     "common.notFound": "That page does not exist.",
     "common.minutes": "min",
@@ -233,7 +239,7 @@ const I18N = {
 };
 
 const Lang = {
-  current: localStorage.getItem("wdalsir.lang") || "ar",
+  current: localStorage.getItem("wdalsir.lang") || window.WDALSIR_DEFAULT_LANG || "ar",
   get dir() { return this.current === "ar" ? "rtl" : "ltr"; },
   t(key, vars) {
     const dict = I18N[this.current] || I18N.ar;
@@ -251,7 +257,14 @@ const Lang = {
     document.documentElement.lang = this.current;
     document.documentElement.dir = this.dir;
     document.cookie = `wdalsir_lang=${this.current}; path=/; max-age=31536000; samesite=lax`;
-    document.getElementById("lang-toggle").textContent = this.current === "ar" ? "EN" : "ع";
+    const toggle = document.getElementById("lang-toggle");
+    if (toggle) toggle.textContent = this.current === "ar" ? "EN" : "ع";
+    document.querySelectorAll("[data-i18n]").forEach((element) => {
+      element.textContent = this.t(element.dataset.i18n);
+    });
+    document.querySelectorAll("[data-i18n-placeholder]").forEach((element) => {
+      element.placeholder = this.t(element.dataset.i18nPlaceholder);
+    });
   },
 };
 
