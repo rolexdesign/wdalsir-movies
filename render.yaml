@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: wdalsir-movies
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn run:app --bind 0.0.0.0:$PORT --workers 2 --timeout 60
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DEFAULT_LANGUAGE
+        value: ar
+      - key: DEFAULT_REGION
+        value: US
+      - key: TMDB_API_KEY
+        sync: false
+      - key: WATCHMODE_API_KEY
+        sync: false
+      - key: OPENSUBTITLES_API_KEY
+        sync: false
+      - key: OPENSUBTITLES_USERNAME
+        sync: false
+      - key: OPENSUBTITLES_PASSWORD
+        sync: false

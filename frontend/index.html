@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07070a">
+  <meta name="description" content="WdAlsir Movies — عالم المشاهدة بين يديك. اكتشف الأفلام والمسلسلات والأنمي وتابعها من مصادرها القانونية.">
+  <title>WdAlsir Movies</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar" id="topbar">
+      <a class="brand" href="#/home" aria-label="WdAlsir Movies">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 48 48" width="34" height="34" role="img" aria-label="WdAlsir Movies">
+            <defs>
+              <linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#ff3b4e"/>
+                <stop offset="100%" stop-color="#a3071a"/>
+              </linearGradient>
+            </defs>
+            <rect x="3" y="9" width="42" height="30" rx="7" fill="url(#brandGrad)"/>
+            <path d="M20 18.5v11l9.5-5.5z" fill="#0a0a0f"/>
+            <circle cx="11" cy="16" r="1.6" fill="#0a0a0f" opacity=".55"/>
+            <circle cx="11" cy="32" r="1.6" fill="#0a0a0f" opacity=".55"/>
+            <circle cx="37" cy="16" r="1.6" fill="#0a0a0f" opacity=".55"/>
+            <circle cx="37" cy="32" r="1.6" fill="#0a0a0f" opacity=".55"/>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <strong>WdAlsir Movies</strong>
+          <small data-i18n="app.tagline">عالم المشاهدة بين يديك.</small>
+        </span>
+      </a>
+
+      <nav class="main-nav" id="main-nav" aria-label="Main">
+        <a href="#/home" data-nav="home" data-i18n="nav.home">الرئيسية</a>
+        <a href="#/movies" data-nav="movies" data-i18n="nav.movies">أفلام</a>
+        <a href="#/series" data-nav="series" data-i18n="nav.series">مسلسلات</a>
+        <a href="#/anime" data-nav="anime" data-i18n="nav.anime">أنمي</a>
+        <a href="#/library" data-nav="library" data-i18n="nav.library">مكتبتي</a>
+        <a href="#/addons" data-nav="addons" data-i18n="nav.addons">المصادر</a>
+        <a href="#/settings" data-nav="settings" data-i18n="nav.settings">الإعدادات</a>
+      </nav>
+
+      <div class="topbar-actions">
+        <form class="search-form" id="search-form" role="search">
+          <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zm9 16-4.2-4.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <input id="search-input" type="search" autocomplete="off" data-i18n-placeholder="search.placeholder" placeholder="ابحث عن فيلم، مسلسل أو أنمي">
+        </form>
+        <button class="lang-btn" id="lang-toggle" type="button" aria-label="Change language">EN</button>
+      </div>
+    </header>
+
+    <main id="view" class="view" tabindex="-1"></main>
+
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <p><strong>WdAlsir Movies</strong> — <span data-i18n="app.tagline">عالم المشاهدة بين يديك.</span></p>
+        <p class="muted" data-i18n="footer.legal">المنصة دليل واكتشاف ومشاهدة للمحتوى المتاح قانونياً. لا نستضيف أفلاماً محمية بحقوق نشر.</p>
+        <p class="muted small">© <span id="year"></span> WdAlsir Movies</p>
+      </div>
+    </footer>
+
+    <nav class="tabbar" aria-label="Sections">
+      <a href="#/home" data-nav="home"><span class="tab-ico">⌂</span><span data-i18n="nav.home">الرئيسية</span></a>
+      <a href="#/movies" data-nav="movies"><span class="tab-ico">▣</span><span data-i18n="nav.movies">أفلام</span></a>
+      <a href="#/series" data-nav="series"><span class="tab-ico">≡</span><span data-i18n="nav.series">مسلسلات</span></a>
+      <a href="#/search" data-nav="search"><span class="tab-ico">⌕</span><span data-i18n="nav.search">بحث</span></a>
+      <a href="#/library" data-nav="library"><span class="tab-ico">♥</span><span data-i18n="nav.library">مكتبتي</span></a>
+    </nav>
+  </div>
+
+  <div id="toast-root" class="toast-root" aria-live="polite"></div>
+  <div id="modal-root"></div>
+
+  <script src="js/i18n.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

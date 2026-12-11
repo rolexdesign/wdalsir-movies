@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+*.egg-info/
+
+# Local configuration and secrets
+.env
+.env.local
+
+# Database and logs
+data/*.sqlite3
+data/*.sqlite3-*
+data/*.db
+*.log
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
