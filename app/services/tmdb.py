@@ -180,6 +180,25 @@ class TMDBClient:
             "has_more": payload.get("page", page) < payload.get("total_pages", 1),
         }
 
+    def collection(self, collection_id: int | str, media_type: str = "movie",
+                   lang: str | None = None) -> dict | None:
+        """A franchise/collection with its parts in release order."""
+        try:
+            payload = self.get(f"/collection/{collection_id}", language=self.language(lang))
+        except ProviderError as exc:
+            log.warning("TMDB collection %s unavailable: %s", collection_id, exc.message)
+            return None
+        parts = [self.normalize(part, media_type, lang) for part in payload.get("parts", [])]
+        parts.sort(key=lambda card: (card.get("year") or 9999, card.get("title") or ""))
+        if not parts:
+            return None
+        return {
+            "id": f"tmdb:collection:{collection_id}",
+            "name": payload.get("name"),
+            "poster": image_url(payload.get("poster_path"), "w500"),
+            "items": parts,
+        }
+
     def details(self, media_type: str, tmdb_id: str | int, lang: str | None = None) -> dict:
         tmdb_type = MEDIA_MAP.get(media_type, "movie")
         payload = self.get(
@@ -232,4 +251,12 @@ class TMDBClient:
             self.normalize(item, media_type, lang)
             for item in (payload.get("recommendations") or payload.get("similar") or {}).get("results", [])[:12]
         ]
+
+        card["collection"] = None
+        belongs = payload.get("belongs_to_collection") or {}
+        if belongs.get("id"):
+            group = self.collection(belongs["id"], media_type, lang)
+            if group:
+                group["name"] = group.get("name") or belongs.get("name")
+                card["collection"] = group
         return card

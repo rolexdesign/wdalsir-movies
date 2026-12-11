@@ -180,6 +180,31 @@ async function viewSearch(params) {
     ${body}`;
 }
 
+function collectionMarkup(collection, currentId) {
+  const parts = (collection && collection.items) || [];
+  if (!parts.length) return "";
+  return `
+    <section class="collection">
+      <div class="collection-head">
+        <h2>${UI.esc(collection.name || t("title.collection"))}</h2>
+        <span>${t("title.partsCount", { n: parts.length })}</span>
+      </div>
+      <div class="collection-track">
+        ${parts.map((part, index) => {
+          const active = part.id === currentId;
+          return `<a class="part ${active ? "current" : ""}" href="#/title/${part.type || "movie"}/${encodeURIComponent(part.id)}">
+            <div class="part-thumb">
+              ${part.poster ? `<img src="${UI.attr(part.poster)}" alt="${UI.attr(part.title)}" loading="lazy">` : ""}
+              <span class="part-num">${index + 1}</span>
+            </div>
+            <span class="part-title" dir="auto">${UI.esc(part.title)}</span>
+            <span class="part-year">${UI.esc(part.year || "")}</span>
+          </a>`;
+        }).join("")}
+      </div>
+    </section>`;
+}
+
 async function viewTitle(type, id) {
   const [data, status] = await Promise.all([
     Api.title(type, id),
@@ -190,17 +215,24 @@ async function viewTitle(type, id) {
   const inFav = (status.lists || []).includes("favourites");
   const inWatch = (status.lists || []).includes("watchlist");
   const rating = UI.rating(item.rating);
-  const pills = [
-    item.year ? `<span class="pill">${item.year}</span>` : "",
-    rating ? `<span class="pill rating">★ ${rating}</span>` : "",
-    item.runtime ? `<span class="pill">${item.runtime} ${t("common.minutes")}</span>` : "",
-    item.seasons ? `<span class="pill">${item.seasons} ${t("title.seasons")}</span>` : "",
-    ...(item.genres || []).slice(0, 4).map((genre) => `<span class="pill">${UI.esc(genre)}</span>`),
-  ].join("");
+
+  const facts = [
+    item.year ? `<span class="fact">${item.year}</span>` : "",
+    rating ? `<span class="fact rating">★ ${rating}</span>` : "",
+    item.runtime ? `<span class="fact">${item.runtime} ${t("common.minutes")}</span>` : "",
+    item.seasons ? `<span class="fact">${item.seasons} ${t("title.seasons")}</span>` : "",
+    ...(item.genres || []).slice(0, 3).map((genre) => `<span class="fact">${UI.esc(genre)}</span>`),
+  ].filter(Boolean).join('<span class="sep"></span>');
+
+  const firstSource = data.sources[0];
+  const primary = firstSource
+    ? `<button class="btn btn-primary" data-action="play-source" data-url="${UI.attr(firstSource.url)}" data-kind="${UI.attr(firstSource.kind)}">▶ ${t("hero.watch")}</button>`
+    : `<a class="btn btn-ghost" href="#sources">${t("title.sources")}</a>`;
 
   const sources = data.sources.length
     ? data.sources.map(sourceMarkup).join("")
     : `<p class="muted">${t("title.noSources")}</p>`;
+
   const subtitles = data.subtitles.length
     ? `<div class="sub-list">${data.subtitles.map((sub) => `
         <div class="sub-item">
@@ -221,25 +253,31 @@ async function viewTitle(type, id) {
         </div>`).join("")}</div></div>`
     : "";
 
+  const details = [
+    (item.directors || []).length ? `<div><dt>${t("title.director")}</dt><dd>${UI.esc(item.directors.join("، "))}</dd></div>` : "",
+    item.status ? `<div><dt>${t("title.status")}</dt><dd>${UI.esc(item.status)}</dd></div>` : "",
+    item.episodes ? `<div><dt>${t("title.episodes")}</dt><dd>${UI.esc(item.episodes)}</dd></div>` : "",
+    item.year ? `<div><dt>${t("title.year")}</dt><dd>${UI.esc(item.year)}</dd></div>` : "",
+  ].filter(Boolean).join("");
+
   const similar = (item.similar || []).length
     ? `<section class="section"><div class="section-head"><h2>${t("title.similar")}</h2></div>${UI.row(item.similar)}</section>`
     : "";
 
   return `
-    <section class="detail-hero">
-      <div class="detail-backdrop" style="background-image:url('${UI.attr(item.backdrop || item.poster || "")}')"></div>
-      <div class="detail-body">
-        <div class="detail-poster">${item.poster ? `<img src="${UI.attr(item.poster)}" alt="${UI.attr(item.title)}">` : ""}</div>
-        <div class="detail-info">
-          <h1 class="detail-title" dir="auto">${UI.esc(item.title)}</h1>
-          ${item.tagline ? `<p class="detail-tagline">${UI.esc(item.tagline)}</p>` : ""}
-          <div class="detail-meta">${pills}</div>
-          <p class="detail-overview" dir="auto">${UI.esc(item.overview || "")}</p>
-          <div class="detail-actions">
-            <button class="btn ${inFav ? "btn-primary" : "btn-ghost"}" data-action="toggle-lib" data-list="favourites">
-              ♥ ${t("title.fav")}</button>
-            <button class="btn ${inWatch ? "btn-primary" : "btn-ghost"}" data-action="toggle-lib" data-list="watchlist">
-              ＋ ${t("title.watchlist")}</button>
+    <section class="title-hero">
+      <div class="title-backdrop" style="background-image:url('${UI.attr(item.backdrop || item.poster || "")}')"></div>
+      <div class="title-inner">
+        <div class="title-poster">${item.poster ? `<img src="${UI.attr(item.poster)}" alt="${UI.attr(item.title)}">` : ""}</div>
+        <div class="title-main">
+          <h1 class="title-name" dir="auto">${UI.esc(item.title)}</h1>
+          ${item.tagline ? `<p class="title-tagline" dir="auto">${UI.esc(item.tagline)}</p>` : ""}
+          <div class="title-facts">${facts}</div>
+          <p class="title-overview" dir="auto">${UI.esc(item.overview || "")}</p>
+          <div class="title-actions">
+            ${primary}
+            <button class="btn ${inFav ? "btn-primary" : "btn-ghost"}" data-action="toggle-lib" data-list="favourites">♥ ${t("title.fav")}</button>
+            <button class="btn ${inWatch ? "btn-primary" : "btn-ghost"}" data-action="toggle-lib" data-list="watchlist">＋ ${t("title.watchlist")}</button>
             ${item.trailer ? `<button class="btn btn-ghost" data-action="trailer" data-key="${UI.attr(item.trailer.key)}">▶ ${t("hero.trailer")}</button>` : ""}
             <button class="btn btn-ghost" data-action="copy-link">${t("title.copy")}</button>
           </div>
@@ -247,20 +285,22 @@ async function viewTitle(type, id) {
       </div>
     </section>
     ${(data.notices || []).map(UI.notice).join("")}
-    <div class="detail-grid">
-      <div>
-        <div class="panel">
+    <div class="title-content">
+      <div class="title-main-col">
+        ${collectionMarkup(item.collection, item.id)}
+        <div class="panel" id="sources">
           <h3>${t("title.sources")} <span class="count">${data.sources.length}</span></h3>
-          <p class="muted small" style="margin:-8px 0 14px">${t("title.sourcesHint")}</p>
+          <p class="muted small" style="margin:-10px 0 16px">${t("title.sourcesHint")}</p>
           ${sources}
         </div>
         ${cast}
       </div>
-      <div>
+      <div class="title-side-col">
         <div class="panel">
           <h3>${t("title.subtitles")} <span class="count">${data.subtitles.length}</span></h3>
           ${subtitles}
         </div>
+        ${details ? `<div class="panel"><h3>${t("title.details")}</h3><dl class="details-list">${details}</dl></div>` : ""}
       </div>
     </div>
     ${similar}`;
