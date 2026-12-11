@@ -554,3 +554,25 @@ html[dir="ltr"] .hero-bg::after {
 
 html { scroll-behavior: smooth; }
 #sources { scroll-margin-top: 90px; }
+
+/* Keep text blocks aligned to the page edge, even when a title uses dir="auto". */
+html[dir="rtl"] .hero-title,
+html[dir="rtl"] .hero-overview,
+html[dir="rtl"] .title-name,
+html[dir="rtl"] .title-overview,
+html[dir="rtl"] .card-title,
+html[dir="rtl"] .card-sub,
+html[dir="rtl"] .part-title { text-align: right; }
+
+html[dir="ltr"] .hero-title,
+html[dir="ltr"] .hero-overview,
+html[dir="ltr"] .title-name,
+html[dir="ltr"] .title-overview,
+html[dir="ltr"] .card-title,
+html[dir="ltr"] .card-sub,
+html[dir="ltr"] .part-title { text-align: left; }
+
+/* The home hero reads better with a narrower measure and a calmer title. */
+.hero-title { font-weight: 700; letter-spacing: -.01em; }
+.hero-overview { max-width: 620px; }
+.title-actions .btn { height: 42px; }
