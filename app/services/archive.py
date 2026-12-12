@@ -200,11 +200,16 @@ class ArchiveService:
                 size = int(entry.get("size") or 0)
             except (TypeError, ValueError):
                 size = 0
-            score = size
+            # Prefer a lighter MP4 derivative: enough to stream on a phone,
+            # not the multi-gigabyte archival master.
             if lower.endswith((".mp4", ".m4v")):
-                score += 10 ** 12
-            if "h.264" in fmt or "512kb" in fmt or "mpeg4" in fmt:
-                score += 10 ** 11
+                score = 10 ** 15 - size
+            else:
+                score = 10 ** 12 - size
+            if "512kb" in fmt or "512kb" in lower or "mpeg4" in fmt:
+                score += 10 ** 13
+            if size < 20 * 1024 * 1024:
+                score -= 10 ** 14
             if best is None or score > best[0]:
                 best = (score, entry)
         if not best:
@@ -212,7 +217,10 @@ class ArchiveService:
         entry = best[1]
         name = str(entry.get("name"))
         return {
-            "url": f"https://archive.org/download/{quote(identifier)}/{quote(name)}",
+            # Streamed through this app: archive.org is far too slow for some
+            # networks to play directly, while the server can pull and relay it.
+            "url": f"/api/stream/{quote(identifier)}/{quote(name)}",
+            "source_url": f"https://archive.org/download/{quote(identifier)}/{quote(name)}",
             "file": name,
             "size": int(entry.get("size") or 0) or None,
             "format": entry.get("format"),
@@ -229,6 +237,7 @@ class ArchiveService:
                     "name": "Internet Archive",
                     "kind": "video",
                     "url": playable["url"],
+                    "fallback": playable.get("source_url") or playable["url"],
                     "mime": "video/mp4",
                     "poster": THUMB_URL.format(identifier=ident),
                     "label": {"ar": "تشغيل مباشر", "en": "Play directly"},

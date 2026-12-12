@@ -1,6 +1,8 @@
 """One title: metadata, where to watch it, and subtitles."""
 
-from flask import Blueprint, current_app, jsonify, request
+import requests
+from flask import Blueprint, Response, current_app, jsonify, request
+from urllib.parse import quote
 
 from ..services.http import ProviderError
 from .helpers import error, lang, media_type, region, registry
@@ -87,3 +89,43 @@ def subtitle_download(file_id: str):
     except ProviderError as exc:
         return error(exc.status, exc.code, exc.message, provider=exc.provider)
     return jsonify({"url": url, "file_id": file_id})
+
+ARCHIVE_STREAM_BASE = "https://archive.org/download"
+STREAM_CHUNK = 256 * 1024
+
+
+@bp.get("/stream/<ident>/<path:filename>")
+def stream(ident: str, filename: str):
+    """Relay an archive.org video file with Range support.
+
+    Playing archive.org directly is unusable on slow mobile networks; the
+    server can reach it far more reliably, so the browser streams from us.
+    """
+    upstream_url = f"{ARCHIVE_STREAM_BASE}/{quote(ident)}/{quote(filename)}"
+    headers = {"User-Agent": "WdAlsirMovies/1.0"}
+    range_header = request.headers.get("Range")
+    if range_header:
+        headers["Range"] = range_header
+    try:
+        upstream = requests.get(upstream_url, headers=headers, stream=True, timeout=45,
+                                allow_redirects=True)
+    except requests.RequestException:
+        return error(502, "stream_unavailable", "Could not reach the video source")
+
+    def relay():
+        try:
+            for chunk in upstream.iter_content(chunk_size=STREAM_CHUNK):
+                if chunk:
+                    yield chunk
+        finally:
+            upstream.close()
+
+    response = Response(relay(), status=upstream.status_code)
+    for header in ("Content-Type", "Content-Length", "Content-Range", "Accept-Ranges",
+                   "Last-Modified", "ETag"):
+        value = upstream.headers.get(header)
+        if value:
+            response.headers[header] = value
+    response.headers.setdefault("Accept-Ranges", "bytes")
+    response.headers["Cache-Control"] = "public, max-age=3600"
+    return response
