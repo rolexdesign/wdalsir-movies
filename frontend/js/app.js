@@ -540,6 +540,9 @@ async function render() {
   const token = ++State.token;
   const route = parseRoute();
   const view = document.getElementById("view");
+  // A route change ends whatever was open: a playing video must not follow the
+  // reader onto the next page.
+  UI.closeModal();
   setActiveNav(route.name);
   if (State.heroTimer) {
     clearInterval(State.heroTimer);
