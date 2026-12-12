@@ -50,8 +50,8 @@ const UI = {
       <a class="card" href="${href}" data-card-id="${UI.attr(item.id)}">
         <div class="card-poster">
           <div class="poster-fallback" aria-hidden="true"><span>${UI.esc(item.title)}</span></div>
-          ${item.poster ? `<img class="card-img" src="${UI.attr(Net.pick(item.poster))}" alt="${UI.attr(item.title)}"
-              width="342" height="513" loading="lazy" decoding="async"
+          ${item.poster ? `<img class="card-img" data-src="${UI.attr(Net.pick(item.poster))}" alt="${UI.attr(item.title)}"
+              width="342" height="513" decoding="async"
               onload="this.classList.add('is-loaded')" onerror="this.remove()">` : ""}
           ${rating ? `<span class="card-rating">★ ${rating}</span>` : ""}
           <span class="card-type">${UI.mediaLabel(item.type)}</span>

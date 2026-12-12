@@ -591,6 +591,7 @@ async function render() {
     }
     if (token !== State.token) return;
     view.innerHTML = html;
+    hydrateImages(view);
     afterRender(route);
   } catch (error) {
     if (token !== State.token) return;
@@ -650,7 +651,10 @@ function afterRender(route) {
           page: next,
         });
         const grid = document.getElementById("catalog-grid");
-        if (grid && data.items.length) grid.insertAdjacentHTML("beforeend", data.items.map(UI.card).join(""));
+        if (grid && data.items.length) {
+          grid.insertAdjacentHTML("beforeend", data.items.map(UI.card).join(""));
+          hydrateImages(grid);
+        }
         State.pager.page = data.page || next;
         State.pager.hasMore = !!data.has_more;
         if (!State.pager.hasMore) loadMore.remove();
@@ -661,6 +665,39 @@ function afterRender(route) {
       }
     });
   }
+}
+
+/* ------------------------------------------------------------- lazy images */
+/* Cards only ask for their artwork when they are about to be seen. Native lazy
+   loading pulls a whole horizontal row at once, which is what a phone on a thin
+   line cannot afford. */
+const imageObserver = "IntersectionObserver" in window
+  ? new IntersectionObserver(
+      (entries, observer) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          const img = entry.target;
+          if (img.dataset.src) {
+            img.src = img.dataset.src;
+            delete img.dataset.src;
+          }
+          observer.unobserve(img);
+        });
+      },
+      { rootMargin: "250px 0px", threshold: 0.01 }
+    )
+  : null;
+
+function hydrateImages(root = document) {
+  const images = root.querySelectorAll("img[data-src]");
+  if (!imageObserver) {
+    images.forEach((img) => {
+      img.src = img.dataset.src;
+      delete img.dataset.src;
+    });
+    return;
+  }
+  images.forEach((img) => imageObserver.observe(img));
 }
 
 /* ---------------------------------------------------------------- actions */
