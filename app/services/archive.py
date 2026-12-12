@@ -258,14 +258,26 @@ class ArchiveService:
         }
         payload = request_json("GET", SEARCH_API, self.provider, timeout=self.timeout, params=params)
         target = self._norm(title)
+        if not year:
+            return None
         for doc in (payload.get("response") or {}).get("docs", []):
-            if self._norm(doc.get("title")) != target:
+            raw_title = str(doc.get("title") or "")
+            # The year can sit in the title ("Night of the Living Dead (1968)") or
+            # in its own field. The item has to state one, and it has to be this
+            # film's year: without that, a title match is a guess, and a guess
+            # offers a stranger's upload as the movie.
+            found_year = None
+            match = re.search(r"\((\d{4})\)\s*$", raw_title)
+            if match:
+                found_year = int(match.group(1))
+            if not found_year:
+                try:
+                    found_year = int(str(doc.get("year"))[:4])
+                except (TypeError, ValueError):
+                    found_year = None
+            if not found_year or abs(int(year) - found_year) > 1:
                 continue
-            try:
-                found_year = int(str(doc.get("year"))[:4])
-            except (TypeError, ValueError):
-                found_year = None
-            if year and found_year and abs(int(year) - found_year) > 1:
+            if self._norm(re.sub(r"\(\d{4}\)", "", raw_title)) != target:
                 continue
             ident = doc.get("identifier")
             if not ident:
@@ -292,7 +304,7 @@ class ArchiveService:
         length = playable.get("length") or 0
         size = playable.get("size") or 0
         if length:
-            return float(length) >= 2400  # 40 minutes
+            return 2400 <= float(length) <= 4 * 3600  # a feature, not a clip or a marathon
         return int(size) >= 120 * 1024 * 1024
 
     def streams(self, item_id: str) -> list[dict]:
