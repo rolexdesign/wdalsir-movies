@@ -182,9 +182,18 @@ function openPlayer(trigger) {
   }
 }
 
+function sourceAccessLabel(source) {
+  const label = source.source_label;
+  if (label && typeof label === "object") return label[Lang.current] || label.en;
+  if (typeof label === "string") return label;
+  return source.source_type ? t(`title.${source.source_type}`) : "";
+}
+
 function sourceMarkup(source) {
   const inPlatform = source.kind === "video" || source.kind === "embed";
-  const typeLabel = source.source_type ? t(`title.${source.source_type}`) : "";
+  const access = source.access || (source.source_type === "free" ? "free_ads" : source.source_type) || "";
+  const freeAccess = access === "free_no_account" || access === "free_ads";
+  const typeLabel = sourceAccessLabel(source);
   const sub = [
     typeLabel,
     source.price ? `$${source.price}` : "",
@@ -193,11 +202,13 @@ function sourceMarkup(source) {
   ]
     .filter(Boolean)
     .join(" · ");
-  const badge = source.kind === "video"
-    ? `<span class="tag on">${t("title.direct")}</span>`
-    : source.kind === "embed"
-      ? `<span class="tag on">${t("title.embed")}</span>`
-      : `<span class="tag">${t("title.external")}</span>`;
+  const badge = freeAccess
+    ? `<span class="tag free">${UI.esc(typeLabel)}</span>`
+    : source.kind === "video"
+      ? `<span class="tag on">${t("title.direct")}</span>`
+      : source.kind === "embed"
+        ? `<span class="tag on">${t("title.embed")}</span>`
+        : `<span class="tag">${UI.esc(typeLabel)}</span>`;
   const control = inPlatform
     ? `<button class="btn btn-sm btn-primary"
          data-action="play-source" data-url="${UI.attr(source.url)}" data-kind="${UI.attr(source.kind)}"
@@ -342,15 +353,22 @@ async function viewTitle(type, id) {
     : `<button class="btn btn-primary" data-action="jump-sources">${t("title.watchOptions")}</button>`;
 
   const inSiteSources = data.sources.filter((source) => source.kind === "video" || source.kind === "embed");
-  const outsideSources = data.sources.filter((source) => !(source.kind === "video" || source.kind === "embed"));
-  const sources = (inSiteSources.length || outsideSources.length)
+  const outside = data.sources.filter((source) => !(source.kind === "video" || source.kind === "embed"));
+  const freeOutside = outside.filter((source) => source.access === "free_no_account" || source.access === "free_ads");
+  const paidOutside = outside.filter((source) => !(source.access === "free_no_account" || source.access === "free_ads"));
+  const sources = data.sources.length
     ? `${inSiteSources.length
         ? `<div class="source-group"><h4>${t("title.watchHere")}</h4>${inSiteSources.map(sourceMarkup).join("")}</div>`
         : ""}
-       ${outsideSources.length
-        ? `<div class="source-group"><h4>${t("title.official")}</h4>
-             <p class="muted small">${t("title.officialHint")}</p>
-             ${outsideSources.map(sourceMarkup).join("")}</div>`
+       ${freeOutside.length
+        ? `<div class="source-group"><h4>${t("title.freeOptions")}</h4>
+             <p class="muted small">${t("title.freeHint")}</p>
+             ${freeOutside.map(sourceMarkup).join("")}</div>`
+        : ""}
+       ${paidOutside.length
+        ? `<div class="source-group"><h4>${t("title.paidServices")}</h4>
+             <p class="muted small">${t("title.paidHint")}</p>
+             ${paidOutside.map(sourceMarkup).join("")}</div>`
         : ""}`
     : `<p class="muted">${t("title.noSources")}</p>`;
 

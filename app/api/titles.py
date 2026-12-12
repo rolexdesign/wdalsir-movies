@@ -30,6 +30,32 @@ def title(media_type_slug: str, item_id: str):
         return error(404, "not_found", f"No metadata for {item_id}")
 
     sources = reg.streams(kind, item_id, region=region())
+
+    # If this exact film has a public-domain copy, it is the best answer: it plays
+    # here, now, with no account. It goes first and it says so.
+    free_copy = None
+    if kind == "movie" and not item_id.startswith("archive:"):
+        archive = reg.get("org.wdalsir.archive")
+        if archive is not None:
+            match = archive.match_title(item.get("title"), item.get("year"))
+            if match:
+                free_copy = {
+                    "addon": "org.wdalsir.archive",
+                    "name": "Internet Archive",
+                    "kind": "video",
+                    "url": match["url"],
+                    "fallback": match["url"],
+                    "mime": "video/mp4",
+                    "poster": match["poster"],
+                    "access": "free_no_account",
+                    "source_label": {"ar": "مجاني بدون حساب", "en": "Free, no account"},
+                    "paid": False,
+                    "quality": "MP4",
+                    "official": True,
+                    "legal_note": "public_domain",
+                    "label": {"ar": "نسخة ملكية عامة", "en": "Public-domain copy"},
+                }
+                sources = [free_copy] + [s for s in sources if s.get("kind") != "video"]
     languages = (request.args.get("langs") or "ar,en").strip()
     subtitles = reg.subtitles(kind, item_id, languages=languages)
 

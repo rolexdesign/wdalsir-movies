@@ -19,26 +19,44 @@ SOURCE_TYPES = {
     "tve": {"ar": "تلفزيون", "en": "TV Everywhere"},
 }
 
-# Official landing pages for the services people ask about most, used when the API
-# does not return a deep link for the requested region.
-SOURCE_HOMEPAGES = {
-    "Netflix": "https://www.netflix.com/",
-    "Prime Video": "https://www.primevideo.com/",
-    "Disney Plus": "https://www.disneyplus.com/",
-    "Disney+": "https://www.disneyplus.com/",
-    "Hulu": "https://www.hulu.com/",
-    "Max": "https://www.max.com/",
-    "HBO Max": "https://www.max.com/",
-    "Apple TV": "https://tv.apple.com/",
-    "Apple TV+": "https://tv.apple.com/",
-    "Shahid": "https://shahid.mbc.net/",
-    "Starz": "https://www.starz.com/",
-    "Paramount Plus": "https://www.paramountplus.com/",
-    "Peacock": "https://www.peacocktv.com/",
-    "YouTube": "https://www.youtube.com/",
-    "Google Play": "https://play.google.com/store/movies",
-    "Apple TV Store": "https://tv.apple.com/",
+# Free services that run ads but never ask for an account.
+AD_SUPPORTED = {
+    "tubi", "pluto tv", "plutotv", "plex", "plex free", "youtube", "youtube free",
+    "freevee", "amazon freevee", "crackle", "filmrise", "rakuten tv", "popcornflix",
+    "shout! factory tv", "shout factory tv", "vudu free", "pbs", "pbs kids",
+    "red bull tv", "kanopy", "hoopla", "runtime", "runtime free", "movies plus",
 }
+
+# The order a person actually wants: watch it now without an account, then the
+# ones that cost something.
+ACCESS_ORDER = {
+    "free_no_account": 0,
+    "free_ads": 1,
+    "sub": 2,
+    "tve": 3,
+    "rent": 4,
+    "buy": 5,
+}
+
+ACCESS_LABELS = {
+    "free_no_account": {"ar": "مجاني بدون حساب", "en": "Free, no account"},
+    "free_ads": {"ar": "مجاني مع إعلانات", "en": "Free with ads"},
+    "sub": {"ar": "اشتراك مدفوع", "en": "Paid subscription"},
+    "tve": {"ar": "بتلفزيونك", "en": "With your TV login"},
+    "rent": {"ar": "إيجار", "en": "Rent"},
+    "buy": {"ar": "شراء", "en": "Buy"},
+}
+
+PAID = {"sub", "tve", "rent", "buy"}
+
+
+def classify(name: str, source_type: str) -> str:
+    """Turn a Watchmode source row into the access a person cares about."""
+    if source_type == "free":
+        return "free_ads" if (name or "").strip().lower() in AD_SUPPORTED else "free_no_account"
+    if source_type in ("sub", "tve", "rent", "buy"):
+        return source_type
+    return "sub"
 
 
 class WatchmodeClient:
@@ -62,27 +80,38 @@ class WatchmodeClient:
                 code="provider_not_configured",
             )
         wm_type = "movie" if media_type == "movie" else "tv"
-        key = f"watchmode:{wm_type}:{tmdb_id}:{region}"
-        payload = self.cache.get_or_set(
-            key,
-            lambda: request_json(
-                "GET",
-                f"{API}/title/{wm_type}-{tmdb_id}/sources/",
-                self.provider,
-                timeout=self.timeout,
-                params={"apiKey": self.api_key, "regions": region},
-            ),
-        )
+
+        def fetch(where: str):
+            key = f"watchmode:{wm_type}:{tmdb_id}:{where}"
+            return self.cache.get_or_set(
+                key,
+                lambda: request_json(
+                    "GET",
+                    f"{API}/title/{wm_type}-{tmdb_id}/sources/",
+                    self.provider,
+                    timeout=self.timeout,
+                    params={"apiKey": self.api_key, "regions": where},
+                ),
+            )
+
+        payload = fetch(region)
+        if (not isinstance(payload, list) or not payload) and region.upper() != "US":
+            # Nothing listed for this country: show what exists rather than nothing.
+            payload = fetch("US")
+            region = "US"
         if not isinstance(payload, list):
             return []
         out, seen = [], set()
         for row in payload:
             name = row.get("name") or "Unknown"
-            url = row.get("web_url") or SOURCE_HOMEPAGES.get(name)
-            if not url:
+            # Only a link that lands on this title counts. A service homepage is
+            # not a source: it makes people hunt for the film themselves.
+            url = (row.get("web_url") or "").strip()
+            if not url.startswith("http"):
                 continue
             kind = row.get("type") or "sub"
-            dedupe = (name, kind, row.get("price"))
+            access = classify(name, kind)
+            dedupe = (name, access, row.get("price"))
             if dedupe in seen:
                 continue
             seen.add(dedupe)
@@ -92,7 +121,9 @@ class WatchmodeClient:
                     "name": name,
                     "kind": "link",
                     "source_type": kind,
-                    "source_label": SOURCE_TYPES.get(kind, SOURCE_TYPES["sub"]),
+                    "access": access,
+                    "source_label": ACCESS_LABELS[access],
+                    "paid": access in PAID,
                     "url": url,
                     "price": row.get("price"),
                     "quality": row.get("format"),
@@ -100,6 +131,5 @@ class WatchmodeClient:
                     "official": True,
                 }
             )
-        order = {"sub": 0, "free": 1, "tve": 2, "rent": 3, "buy": 4}
-        out.sort(key=lambda s: (order.get(s["source_type"], 9), s["name"]))
+        out.sort(key=lambda s: (ACCESS_ORDER.get(s["access"], 9), s["name"]))
         return out

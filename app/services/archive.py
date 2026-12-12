@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from pathlib import Path
 from urllib.parse import quote
 
@@ -226,6 +227,55 @@ class ArchiveService:
             "size": int(entry.get("size") or 0) or None,
             "format": entry.get("format"),
         }
+
+    # --- a free copy of a film we are looking at ------------------------
+    def match_title(self, title: str | None, year: int | None) -> dict | None:
+        """This exact film on archive.org, when a public-domain copy exists."""
+        if not title:
+            return None
+        key = f"archive:match:{title.strip().lower()}:{year or ''}"
+        try:
+            return self.cache.get_or_set(key, lambda: self._match_title(title, year))
+        except ProviderError:
+            return None
+
+    @staticmethod
+    def _norm(value: str | None) -> str:
+        return re.sub(r"[^a-z0-9]+", " ", (value or "").lower()).strip()
+
+    def _match_title(self, title: str, year: int | None) -> dict | None:
+        params = {
+            "q": f'mediatype:(movies) AND title:("{title.strip()}")',
+            "fl[]": ["identifier", "title", "year", "downloads"],
+            "rows": 8,
+            "page": 1,
+            "output": "json",
+        }
+        payload = request_json("GET", SEARCH_API, self.provider, timeout=self.timeout, params=params)
+        target = self._norm(title)
+        for doc in (payload.get("response") or {}).get("docs", []):
+            if self._norm(doc.get("title")) != target:
+                continue
+            try:
+                found_year = int(str(doc.get("year"))[:4])
+            except (TypeError, ValueError):
+                found_year = None
+            if year and found_year and abs(int(year) - found_year) > 1:
+                continue
+            ident = doc.get("identifier")
+            if not ident:
+                continue
+            playable = self.playable_file(ident)
+            if not playable.get("url"):
+                continue
+            return {
+                "identifier": ident,
+                "title": doc.get("title"),
+                "year": found_year,
+                "url": playable["url"],
+                "poster": THUMB_URL.format(identifier=ident),
+            }
+        return None
 
     def streams(self, item_id: str) -> list[dict]:
         ident = self.identifier(item_id)
