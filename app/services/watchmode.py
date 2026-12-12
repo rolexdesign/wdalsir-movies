@@ -67,7 +67,7 @@ class WatchmodeClient:
             key,
             lambda: request_json(
                 "GET",
-                f"{API}/title/{wm_type}/{tmdb_id}/sources/",
+                f"{API}/title/{wm_type}-{tmdb_id}/sources/",
                 self.provider,
                 timeout=self.timeout,
                 params={"apiKey": self.api_key, "regions": region},
