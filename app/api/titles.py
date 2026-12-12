@@ -44,7 +44,7 @@ def title(media_type_slug: str, item_id: str):
                     "name": "Internet Archive",
                     "kind": "video",
                     "url": match["url"],
-                    "fallback": match["url"],
+                    "fallback": f"https://archive.org/details/{match['identifier']}",
                     "mime": "video/mp4",
                     "poster": match["poster"],
                     "access": "free_no_account",
