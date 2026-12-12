@@ -133,7 +133,7 @@ class TMDBClient:
             "votes": payload.get("vote_count"),
             "genres": genres,
             "overview": (payload.get("overview") or "").strip(),
-            "poster": image_url(payload.get("poster_path"), "w500"),
+            "poster": image_url(payload.get("poster_path"), "w342"),
             "backdrop": image_url(payload.get("backdrop_path"), "w780"),
             "provider": self.provider,
         }
@@ -195,7 +195,7 @@ class TMDBClient:
         return {
             "id": f"tmdb:collection:{collection_id}",
             "name": payload.get("name"),
-            "poster": image_url(payload.get("poster_path"), "w500"),
+            "poster": image_url(payload.get("poster_path"), "w342"),
             "items": parts,
         }
 
@@ -217,8 +217,10 @@ class TMDBClient:
         card["status"] = payload.get("status")
         card["homepage"] = payload.get("homepage") or None
         card["imdb_id"] = (payload.get("external_ids") or {}).get("imdb_id")
-        card["poster"] = card["poster"] or image_url(payload.get("poster_path"), "w500")
-        card["backdrop"] = card["backdrop"] or image_url(payload.get("backdrop_path"), "w1280")
+        # The title page shows one big poster and one backdrop: keep them sharp but
+        # still phone-sized, never the original.
+        card["poster"] = image_url(payload.get("poster_path"), "w500") or card["poster"]
+        card["backdrop"] = image_url(payload.get("backdrop_path"), "w780") or card["backdrop"]
 
         credits = payload.get("credits") or {}
         cast = []

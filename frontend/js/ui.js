@@ -26,9 +26,10 @@ const UI = {
     return `
       <a class="card" href="${href}" data-card-id="${UI.attr(item.id)}">
         <div class="card-poster">
-          ${item.poster ? `<img src="${UI.attr(item.poster)}" alt="${UI.attr(item.title)}" loading="lazy"
-              onerror="this.style.display='none';this.nextElementSibling.style.display='grid'">` : ""}
-          <div class="poster-fallback" style="display:${item.poster ? "none" : "grid"}">${UI.esc(item.title)}</div>
+          <div class="poster-fallback" aria-hidden="true"><span>${UI.esc(item.title)}</span></div>
+          ${item.poster ? `<img class="card-img" src="${UI.attr(item.poster)}" alt="${UI.attr(item.title)}"
+              width="342" height="513" loading="lazy" decoding="async"
+              onload="this.classList.add('is-loaded')" onerror="this.remove()">` : ""}
           ${rating ? `<span class="card-rating">★ ${rating}</span>` : ""}
           <span class="card-type">${UI.mediaLabel(item.type)}</span>
           <div class="card-play"><span>▶</span></div>

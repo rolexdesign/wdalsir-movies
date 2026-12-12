@@ -1,6 +1,7 @@
 """WdAlsir Movies — application factory."""
 
 import logging
+import re
 from pathlib import Path
 
 from flask import Flask, g, jsonify, send_from_directory
@@ -37,9 +38,12 @@ def create_app(config_object: type = Config) -> Flask:
         direction = "rtl" if lang == "ar" else "ltr"
         html = (FRONTEND_DIR / "index.html").read_text(encoding="utf-8")
         html = html.replace('<html lang="ar" dir="rtl">', f'<html lang="{lang}" dir="{direction}">')
-        html = html.replace(
-            '<script src="js/i18n.js"></script>',
-            f'<script>window.WDALSIR_DEFAULT_LANG = "{lang}";</script>\n  <script src="js/i18n.js"></script>',
+        # The script tag carries a cache-busting version, so match it loosely.
+        html = re.sub(
+            r'<script src="(js/i18n\.js[^"]*)"></script>',
+            lambda m: f'<script>window.WDALSIR_DEFAULT_LANG = "{lang}";</script>\n  <script src="{m.group(1)}"></script>',
+            html,
+            count=1,
         )
         return html
 
@@ -51,7 +55,16 @@ def create_app(config_object: type = Config) -> Flask:
     def static_or_spa(path: str):
         candidate = FRONTEND_DIR / path
         if candidate.is_file():
-            return send_from_directory(str(FRONTEND_DIR), path)
+            # Fonts, CSS and JS rarely change and are the heaviest part of the shell,
+            # so let the phone keep them. HTML always revalidates.
+            long_lived = path.endswith((".woff2", ".woff", ".css", ".js", ".svg", ".png", ".jpg", ".webp"))
+            response = send_from_directory(
+                str(FRONTEND_DIR), path, max_age=31536000 if long_lived else 0
+            )
+            response.headers["Cache-Control"] = (
+                "public, max-age=31536000, immutable" if long_lived else "no-cache"
+            )
+            return response
         if path.startswith("api/"):
             return jsonify({"error": "not_found", "path": path}), 404
         return render_index()

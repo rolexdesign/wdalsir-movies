@@ -32,9 +32,11 @@ def home():
     """Everything the home screen needs, in one request."""
     rows = []
     registry_ = registry()
+    # Lead with what is new and famous: trending, in cinemas, popular. Top-rated
+    # classics and the public-domain shelf stay lower down and clearly labelled.
     for kind, categories in (
-        ("movie", ["trending", "popular", "top_rated"]),
-        ("series", ["trending", "popular"]),
+        ("movie", ["trending", "now_playing", "popular"]),
+        ("series", ["trending", "on_the_air", "popular"]),
         ("anime", ["trending", "popular"]),
     ):
         for category in categories:
@@ -46,9 +48,27 @@ def home():
                         "media_type": kind,
                         "category": category,
                         "addon": result.get("addon"),
-                        "items": result["items"][:18],
+                        "items": result["items"][:12],
                     }
                 )
+    free_row = None
+    archive = registry_.get("org.wdalsir.archive")
+    if archive:
+        try:
+            free = archive.catalog("movie", "popular", page=1, per_page=18)
+        except Exception:  # pragma: no cover - defensive
+            free = {"items": []}
+        if free.get("items"):
+            free_row = {
+                "key": "archive:free",
+                "media_type": "movie",
+                "category": "free",
+                "free": True,
+                "addon": archive.id,
+                "items": free["items"],
+            }
+            rows.append(free_row)
+
     return jsonify(
         {
             "rows": rows,

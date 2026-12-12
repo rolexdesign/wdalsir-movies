@@ -135,7 +135,8 @@ input, select, button { font-size: 1rem; }
   background: var(--panel);
   box-shadow: var(--shadow);
 }
-.hero-bg { position: absolute; inset: 0; background-size: cover; background-position: center; transform: scale(1.02); }
+.hero-bg { position: absolute; inset: 0; background: linear-gradient(140deg, #241018, #0b0b11); transform: scale(1.02); }
+.hero-bg img { width: 100%; height: 100%; object-fit: cover; object-position: center 30%; display: block; }
 .hero-bg::after {
   content: ""; position: absolute; inset: 0;
   background:
@@ -217,9 +218,17 @@ html[dir="ltr"] .hero-bg::after {
 .card-poster { position: relative; aspect-ratio: 2 / 3; background: linear-gradient(160deg, #1a1a24, #0e0e14); overflow: hidden; }
 .card-poster img { width: 100%; height: 100%; object-fit: cover; transition: transform .35s ease; }
 .card:hover .card-poster img { transform: scale(1.06); }
+/* Posters arrive over the network on a phone, so reserve the box, show the title
+   underneath and fade the artwork in only once it is actually decoded. */
+.card-poster .card-img {
+  position: absolute; inset: 0; z-index: 1; opacity: 0;
+  transition: opacity .3s ease, transform .35s ease;
+}
+.card-poster .card-img.is-loaded { opacity: 1; }
 .card-poster .poster-fallback {
-  position: absolute; inset: 0; display: grid; place-items: center; text-align: center;
-  padding: 14px; font-size: .85rem; color: #b9b9c8; font-weight: 700; line-height: 1.4;
+  position: absolute; inset: 0; z-index: 0; display: grid; place-items: center; text-align: center;
+  padding: 14px; font-size: .85rem; color: #8f8fa3; font-weight: 700; line-height: 1.4;
+  background: linear-gradient(160deg, #1b1b26, #0d0d13);
 }
 .card-rating {
   position: absolute; inset-block-start: 8px; inset-inline-start: 8px;
@@ -461,9 +470,10 @@ html[dir="ltr"] .hero-bg::after {
 }
 .title-backdrop {
   position: absolute; inset: 0; z-index: 0;
-  background-size: cover; background-position: center 20%;
-  opacity: .5; transform: scale(1.03);
+  background: linear-gradient(140deg, #241018, #0b0b11);
+  opacity: .55; transform: scale(1.03);
 }
+.title-backdrop img { width: 100%; height: 100%; object-fit: cover; object-position: center 20%; display: block; }
 .title-hero::after {
   content: ""; position: absolute; inset: 0; z-index: 1;
   background:
@@ -595,6 +605,33 @@ html[dir="ltr"] .part-title { text-align: left; }
 /* player */
 .player-shell { width: min(1100px, 100%); }
 .player-frame.is-video { aspect-ratio: 16 / 9; background: #000; }
+.player-status {
+  position: absolute; inset-block-end: 0; inset-inline: 0; z-index: 3;
+  display: grid; gap: 8px; justify-items: center;
+  padding: 16px 16px 20px; text-align: center;
+  background: linear-gradient(to top, rgba(4,4,7,.92), rgba(4,4,7,.55) 65%, transparent);
+  transition: opacity .25s ease;
+}
+.player-status.is-hidden { opacity: 0; pointer-events: none; }
+.ps-text { font-size: .85rem; color: #e7e7f0; font-weight: 600; }
+.ps-text b { color: var(--gold); }
+.ps-spin {
+  width: 26px; height: 26px; border-radius: 50%;
+  border: 2.5px solid rgba(255,255,255,.18); border-top-color: var(--red-bright);
+  animation: ps-spin 900ms linear infinite;
+}
+@keyframes ps-spin { to { transform: rotate(360deg); } }
+.ps-bar { width: min(320px, 80%); height: 5px; border-radius: 999px; background: rgba(255,255,255,.16); overflow: hidden; }
+.ps-bar i { display: block; height: 100%; width: 0%; background: var(--red-bright); transition: width .3s ease; }
+.player-status .btn { margin-top: 2px; }
+
+/* watch sources, split into "plays here" and "official services" */
+.source-group + .source-group { margin-top: 20px; }
+.source-group h4 {
+  margin: 0 0 10px; font-size: .82rem; letter-spacing: .02em;
+  color: #a9a9bd; font-weight: 700;
+}
+.section-sub { margin: -6px 0 14px; }
 .wd-video { position: absolute; inset: 0; width: 100%; height: 100%; background: #000; object-fit: contain; }
 .player-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; }
 .player-bar .btn { height: 48px; padding: 0 22px; font-size: .95rem; border-radius: 14px; }

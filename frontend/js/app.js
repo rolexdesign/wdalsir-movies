@@ -52,7 +52,10 @@ function heroMarkup(item) {
     : "";
   return `
     <section class="hero">
-      <div class="hero-bg" style="background-image:url('${UI.attr(item.backdrop || item.poster || "")}')"></div>
+      <div class="hero-bg">${item.backdrop || item.poster
+        ? `<img src="${UI.attr(item.backdrop || item.poster)}" alt="" width="780" height="439"
+             fetchpriority="high" decoding="async">`
+        : ""}</div>
       <div class="hero-content">
         <span class="hero-badge">${t("home.badge")} · ${UI.mediaLabel(item.type)}</span>
         <h1 class="hero-title" dir="auto">${UI.esc(item.title)}</h1>
@@ -69,12 +72,14 @@ function heroMarkup(item) {
 
 function sectionMarkup(row) {
   const route = ROUTE_FOR_TYPE[row.media_type] || "movies";
+  const free = row.category === "free";
   return `
-    <section class="section">
+    <section class="section ${free ? "section-free" : ""}">
       <div class="section-head">
-        <h2>${t(`cat.${row.category}`)}<span> · ${UI.mediaLabel(row.media_type)}</span></h2>
-        <a href="#/${route}?category=${row.category}">${t(`seeAll.${row.media_type}`)}</a>
+        <h2>${t(free ? "cat.free" : `cat.${row.category}`)}<span> · ${UI.mediaLabel(row.media_type)}</span></h2>
+        ${free ? "" : `<a href="#/${route}?category=${row.category}">${t(`seeAll.${row.media_type}`)}</a>`}
       </div>
+      ${free ? `<p class="section-sub muted small">${t("cat.freeHint")}</p>` : ""}
       ${UI.row(row.items)}
     </section>`;
 }
@@ -83,11 +88,19 @@ function playerMarkup({ url, poster, embed, fallback }) {
   const body = embed
     ? `<iframe src="${UI.attr(url)}" title="player"
          allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>`
-    : `<video id="wd-player" class="wd-video" controls playsinline webkit-playsinline preload="auto"
+    : `<video id="wd-player" class="wd-video" controls playsinline webkit-playsinline preload="metadata"
          poster="${UI.attr(poster || "")}" src="${UI.attr(url)}">${t("player.unsupported")}</video>`;
+  const status = embed
+    ? ""
+    : `<div class="player-status" id="player-status" role="status" aria-live="polite">
+         <span class="ps-spin" aria-hidden="true"></span>
+         <span class="ps-text"><span id="ps-msg">${t("player.buffering")}</span> <b id="ps-pct">0%</b></span>
+         <div class="ps-bar"><i id="ps-fill"></i></div>
+         <button class="btn btn-sm btn-ghost" id="ps-retry" data-action="player-retry" hidden>${t("player.retry")}</button>
+       </div>`;
   return `
     <div class="player-shell">
-      <div class="player-frame ${embed ? "is-embed" : "is-video"}">${body}</div>
+      <div class="player-frame ${embed ? "is-embed" : "is-video"}">${body}${status}</div>
       <div class="player-bar">
         <a class="btn btn-ghost btn-sm" href="${UI.attr(fallback)}" target="_blank" rel="noopener">${t("player.openSource")} ↗</a>
         <button class="btn btn-primary btn-sm" data-action="close-modal">${t("player.close")}</button>
@@ -96,11 +109,60 @@ function playerMarkup({ url, poster, embed, fallback }) {
     </div>`;
 }
 
+function attachPlayerFeedback(video) {
+  const status = document.getElementById("player-status");
+  const msg = document.getElementById("ps-msg");
+  const pct = document.getElementById("ps-pct");
+  const fill = document.getElementById("ps-fill");
+  const retry = document.getElementById("ps-retry");
+  const openedAt = Date.now();
+
+  const bufferedPercent = () => {
+    try {
+      if (!video.duration || !video.buffered.length) return 0;
+      const end = video.buffered.end(video.buffered.length - 1);
+      return Math.max(0, Math.min(100, Math.round((end / video.duration) * 100)));
+    } catch (error) {
+      return 0;
+    }
+  };
+  const paint = () => {
+    const value = bufferedPercent();
+    if (pct) pct.textContent = `${value}%`;
+    if (fill) fill.style.width = `${value}%`;
+  };
+  const hide = () => { if (status) status.classList.add("is-hidden"); };
+  const show = (text) => {
+    if (status) status.classList.remove("is-hidden");
+    if (msg) msg.textContent = text;
+    if (retry) retry.hidden = false;
+    paint();
+  };
+
+  video.addEventListener("loadedmetadata", paint);
+  video.addEventListener("progress", paint);
+  video.addEventListener("timeupdate", () => { if (!video.paused) paint(); });
+  video.addEventListener("playing", hide);
+  video.addEventListener("waiting", () => show(t("player.buffering")));
+  video.addEventListener("stalled", () => show(t("player.buffering")));
+  video.addEventListener("error", () => show(t("player.error")));
+  video.addEventListener("canplay", () => { if (Date.now() - openedAt < 60000) hide(); });
+
+  // A source that never produces a frame should say so, not spin forever.
+  setTimeout(() => {
+    if (video.currentTime > 0 || video.readyState >= 3) return;
+    show(t("player.slow"));
+  }, 15000);
+}
+
 function openPlayer(trigger) {
   const kind = trigger.dataset.kind;
   const url = trigger.dataset.url;
   if (kind !== "video" && kind !== "embed") {
-    window.open(url, "_blank", "noopener");
+    // Never throw someone into a popup. Point them at the services listed in the page.
+    const panel = document.getElementById("sources");
+    if (panel) panel.scrollIntoView({ behavior: "smooth", block: "center" });
+    UI.toast(t("player.pickService"));
     return;
   }
   UI.modal(playerMarkup({
@@ -111,9 +173,7 @@ function openPlayer(trigger) {
   }));
   const video = document.getElementById("wd-player");
   if (video) {
-    video.addEventListener("error", () => {
-      UI.toast(t("player.error"), "err");
-    });
+    attachPlayerFeedback(video);
     const started = video.play();
     if (started && started.catch) started.catch(() => {});
   }
@@ -135,18 +195,20 @@ function sourceMarkup(source) {
     : source.kind === "embed"
       ? `<span class="tag on">${t("title.embed")}</span>`
       : `<span class="tag">${t("title.external")}</span>`;
-  const action = inPlatform ? t("title.play") : t("title.open");
+  const control = inPlatform
+    ? `<button class="btn btn-sm btn-primary"
+         data-action="play-source" data-url="${UI.attr(source.url)}" data-kind="${UI.attr(source.kind)}"
+         data-poster="${UI.attr(source.poster || "")}" data-name="${UI.attr(source.name || "")}"
+         data-fallback="${UI.attr(source.fallback || source.url)}">${t("title.play")}</button>`
+    : `<a class="btn btn-sm btn-ghost" href="${UI.attr(source.url)}" target="_blank" rel="noopener">${t("title.open")} ↗</a>`;
   return `
     <div class="source-item">
-      <div class="source-icon">${source.kind === "embed" ? "▶" : "↗"}</div>
+      <div class="source-icon">${inPlatform ? "▶" : "↗"}</div>
       <div class="source-main">
         <div class="source-name">${UI.esc(source.name)} ${badge}</div>
         <div class="source-sub">${UI.esc(sub)}</div>
       </div>
-      <button class="btn btn-sm ${inPlatform ? "btn-primary" : "btn-ghost"}"
-        data-action="play-source" data-url="${UI.attr(source.url)}" data-kind="${UI.attr(source.kind)}"
-        data-poster="${UI.attr(source.poster || "")}" data-name="${UI.attr(source.name || "")}"
-        data-fallback="${UI.attr(source.fallback || source.url)}">${action}</button>
+      ${control}
     </div>`;
 }
 
@@ -269,13 +331,24 @@ async function viewTitle(type, id) {
     ...(item.genres || []).slice(0, 3).map((genre) => `<span class="fact">${UI.esc(genre)}</span>`),
   ].filter(Boolean).join('<span class="sep"></span>');
 
-  const firstSource = data.sources[0];
-  const primary = firstSource
-    ? `<button class="btn btn-primary" data-action="play-source" data-url="${UI.attr(firstSource.url)}" data-kind="${UI.attr(firstSource.kind)}">▶ ${t("hero.watch")}</button>`
-    : `<a class="btn btn-ghost" href="#sources">${t("title.sources")}</a>`;
+  const playable = data.sources.find((source) => source.kind === "video" || source.kind === "embed");
+  const primary = playable
+    ? `<button class="btn btn-primary" data-action="play-source" data-url="${UI.attr(playable.url)}"
+         data-kind="${UI.attr(playable.kind)}" data-poster="${UI.attr(playable.poster || item.poster || "")}"
+         data-fallback="${UI.attr(playable.fallback || playable.url)}">▶ ${t("hero.watch")}</button>`
+    : `<a class="btn btn-primary" href="#sources">${t("title.watchOptions")}</a>`;
 
-  const sources = data.sources.length
-    ? data.sources.map(sourceMarkup).join("")
+  const inSiteSources = data.sources.filter((source) => source.kind === "video" || source.kind === "embed");
+  const outsideSources = data.sources.filter((source) => !(source.kind === "video" || source.kind === "embed"));
+  const sources = (inSiteSources.length || outsideSources.length)
+    ? `${inSiteSources.length
+        ? `<div class="source-group"><h4>${t("title.watchHere")}</h4>${inSiteSources.map(sourceMarkup).join("")}</div>`
+        : ""}
+       ${outsideSources.length
+        ? `<div class="source-group"><h4>${t("title.official")}</h4>
+             <p class="muted small">${t("title.officialHint")}</p>
+             ${outsideSources.map(sourceMarkup).join("")}</div>`
+        : ""}`
     : `<p class="muted">${t("title.noSources")}</p>`;
 
   const subtitles = data.subtitles.length
@@ -311,9 +384,14 @@ async function viewTitle(type, id) {
 
   return `
     <section class="title-hero">
-      <div class="title-backdrop" style="background-image:url('${UI.attr(item.backdrop || item.poster || "")}')"></div>
+      <div class="title-backdrop">${item.backdrop || item.poster
+        ? `<img src="${UI.attr(item.backdrop || item.poster)}" alt="" width="780" height="439" fetchpriority="high" decoding="async">`
+        : ""}</div>
       <div class="title-inner">
-        <div class="title-poster">${item.poster ? `<img src="${UI.attr(item.poster)}" alt="${UI.attr(item.title)}">` : ""}</div>
+        <div class="title-poster">${item.poster
+          ? `<img src="${UI.attr(item.poster)}" alt="${UI.attr(item.title)}" width="500" height="750" decoding="async"
+               onerror="this.remove()">`
+          : ""}</div>
         <div class="title-main">
           <h1 class="title-name" dir="auto">${UI.esc(item.title)}</h1>
           ${item.tagline ? `<p class="title-tagline" dir="auto">${UI.esc(item.tagline)}</p>` : ""}
@@ -618,6 +696,15 @@ document.addEventListener("click", async (event) => {
   }
   if (action === "play-source") {
     openPlayer(trigger);
+    return;
+  }
+  if (action === "player-retry") {
+    const video = document.getElementById("wd-player");
+    if (video) {
+      video.load();
+      const started = video.play();
+      if (started && started.catch) started.catch(() => {});
+    }
     return;
   }
   if (action === "copy-link") {
