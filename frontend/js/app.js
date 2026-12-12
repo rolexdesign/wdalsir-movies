@@ -336,7 +336,7 @@ async function viewTitle(type, id) {
     ? `<button class="btn btn-primary" data-action="play-source" data-url="${UI.attr(playable.url)}"
          data-kind="${UI.attr(playable.kind)}" data-poster="${UI.attr(playable.poster || item.poster || "")}"
          data-fallback="${UI.attr(playable.fallback || playable.url)}">▶ ${t("hero.watch")}</button>`
-    : `<a class="btn btn-primary" href="#sources">${t("title.watchOptions")}</a>`;
+    : `<button class="btn btn-primary" data-action="jump-sources">${t("title.watchOptions")}</button>`;
 
   const inSiteSources = data.sources.filter((source) => source.kind === "video" || source.kind === "embed");
   const outsideSources = data.sources.filter((source) => !(source.kind === "video" || source.kind === "embed"));
@@ -699,6 +699,12 @@ document.addEventListener("click", async (event) => {
   }
   if (action === "play-source") {
     openPlayer(trigger);
+    return;
+  }
+  if (action === "jump-sources") {
+    // A real button, not an anchor: "#sources" would be read by the hash router as a route.
+    const panel = document.getElementById("sources");
+    if (panel) panel.scrollIntoView({ behavior: "smooth", block: "start" });
     return;
   }
   if (action === "player-retry") {
