@@ -217,10 +217,11 @@ class ArchiveService:
         entry = best[1]
         name = str(entry.get("name"))
         return {
-            # Streamed through this app: archive.org is far too slow for some
-            # networks to play directly, while the server can pull and relay it.
-            "url": f"/api/stream/{quote(identifier)}/{quote(name)}",
-            "source_url": f"https://archive.org/download/{quote(identifier)}/{quote(name)}",
+            # Direct from archive.org: the browser streams and seeks it natively.
+            # /api/stream/<id>/<file> relays the same file for networks where the
+            # direct route is blocked.
+            "url": f"https://archive.org/download/{quote(identifier)}/{quote(name)}",
+            "relay_url": f"/api/stream/{quote(identifier)}/{quote(name)}",
             "file": name,
             "size": int(entry.get("size") or 0) or None,
             "format": entry.get("format"),
@@ -237,7 +238,7 @@ class ArchiveService:
                     "name": "Internet Archive",
                     "kind": "video",
                     "url": playable["url"],
-                    "fallback": playable.get("source_url") or playable["url"],
+                    "fallback": playable.get("relay_url") or playable["url"],
                     "mime": "video/mp4",
                     "poster": THUMB_URL.format(identifier=ident),
                     "label": {"ar": "تشغيل مباشر", "en": "Play directly"},
