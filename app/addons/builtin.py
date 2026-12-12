@@ -64,6 +64,10 @@ class ArchiveAddon(Addon):
             return []
         return self.service.streams(item_id)
 
+    def match_title(self, title: str | None, year: int | None) -> dict | None:
+        """A public-domain copy of this exact film, when one exists."""
+        return self.service.match_title(title, year)
+
 
 class WatchmodeAddon(Addon):
     id = "org.wdalsir.watchmode"

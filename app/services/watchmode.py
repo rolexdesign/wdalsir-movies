@@ -83,16 +83,22 @@ class WatchmodeClient:
 
         def fetch(where: str):
             key = f"watchmode:{wm_type}:{tmdb_id}:{where}"
-            return self.cache.get_or_set(
-                key,
-                lambda: request_json(
-                    "GET",
-                    f"{API}/title/{wm_type}-{tmdb_id}/sources/",
-                    self.provider,
-                    timeout=self.timeout,
-                    params={"apiKey": self.api_key, "regions": where},
-                ),
-            )
+
+            def call():
+                try:
+                    return request_json(
+                        "GET",
+                        f"{API}/title/{wm_type}-{tmdb_id}/sources/",
+                        self.provider,
+                        timeout=self.timeout,
+                        params={"apiKey": self.api_key, "regions": where},
+                    )
+                except ProviderError as exc:
+                    # A country Watchmode does not cover is not a failure.
+                    log.info("watchmode has no listings for %s: %s", where, exc.message)
+                    return []
+
+            return self.cache.get_or_set(key, call)
 
         payload = fetch(region)
         if (not isinstance(payload, list) or not payload) and region.upper() != "US":
