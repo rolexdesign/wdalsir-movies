@@ -464,6 +464,8 @@ async function viewTitle(type, id) {
   const primary = playable
     ? `<button class="btn btn-primary" data-action="play-source" data-url="${UI.attr(playable.url)}"
          data-kind="${UI.attr(playable.kind)}" data-poster="${UI.attr(playable.poster || item.poster || "")}"
+         data-video="${UI.attr(playable.video_id || "")}"
+         data-alts="${UI.attr((playable.alt_video_ids || []).join(","))}"
          data-fallback="${UI.attr(playable.fallback || playable.url)}">▶ ${t("hero.watch")}</button>`
     : `<button class="btn btn-primary" data-action="jump-sources">${t("title.watchOptions")}</button>`;
 
