@@ -19,7 +19,14 @@ SOURCE_TYPES = {
     "tve": {"ar": "تلفزيون", "en": "TV Everywhere"},
 }
 
-# Free services that run ads but never ask for an account.
+# Free services that play without any account at all. Anything else that is free
+# is labelled "free with ads" rather than promising a sign-up it cannot keep.
+NO_ACCOUNT = {
+    "tubi", "plex", "youtube", "pluto", "crackle", "filmrise", "fawesome",
+    "cineverse", "freevee", "popcornflix", "roku channel", "shout factory tv",
+    "pbs", "red bull", "runtime",
+}
+
 AD_SUPPORTED = {
     "tubi", "pluto tv", "plutotv", "plex", "plex free", "youtube", "youtube free",
     "freevee", "amazon freevee", "crackle", "filmrise", "rakuten tv", "popcornflix",
@@ -72,7 +79,7 @@ def normalize_name(name: str) -> str:
 def classify(name: str, source_type: str) -> str:
     """Turn a Watchmode source row into the access a person cares about."""
     if source_type == "free":
-        return "free_ads" if normalize_name(name) in AD_SUPPORTED else "free_no_account"
+        return "free_no_account" if normalize_name(name) in NO_ACCOUNT else "free_ads"
     if source_type in ("sub", "tve", "rent", "buy"):
         return source_type
     return "sub"
