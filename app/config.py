@@ -48,6 +48,8 @@ class Config:
     # --- defaults ------------------------------------------------------
     DEFAULT_LANGUAGE = os.environ.get("DEFAULT_LANGUAGE", "ar")
     DEFAULT_REGION = os.environ.get("DEFAULT_REGION", "US")
+    # Where the audience actually is: watch sources are looked up here first.
+    WATCH_REGION = os.environ.get("WATCH_REGION", "EG")
 
     # --- storage -------------------------------------------------------
     DATABASE_PATH = os.environ.get(

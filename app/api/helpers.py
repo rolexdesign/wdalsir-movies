@@ -30,8 +30,14 @@ def lang() -> str:
 
 
 def region() -> str:
+    """Where the viewer is, for watch availability. WATCH_REGION wins over the
+    generic default so the country can change without touching anything else."""
     value = (request.args.get("region") or "").strip().upper()
-    return value or current_app.config.get("DEFAULT_REGION", "US")
+    return (
+        value
+        or current_app.config.get("WATCH_REGION")
+        or current_app.config.get("DEFAULT_REGION", "US")
+    )
 
 
 def page_number() -> int:
