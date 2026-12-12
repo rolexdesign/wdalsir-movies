@@ -639,6 +639,7 @@ html[dir="ltr"] .part-title { text-align: left; }
   color: #a9a9bd; font-weight: 700;
 }
 .section-sub { margin: -6px 0 14px; }
+.tag { white-space: nowrap; }
 .tag.free { background: rgba(46, 204, 113, .16); border-color: rgba(46, 204, 113, .45); color: #6ee7a0; }
 /* Rows below the first screen are laid out lazily: less to paint on a slow phone. */
 .section { content-visibility: auto; contain-intrinsic-size: 1px 420px; }

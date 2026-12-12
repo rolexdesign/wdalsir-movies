@@ -194,8 +194,8 @@ function sourceMarkup(source) {
   const access = source.access || (source.source_type === "free" ? "free_ads" : source.source_type) || "";
   const freeAccess = access === "free_no_account" || access === "free_ads";
   const typeLabel = sourceAccessLabel(source);
+  // The badge already says what kind of access it is; the line below carries the rest.
   const sub = [
-    typeLabel,
     source.price ? `$${source.price}` : "",
     source.quality || "",
     source.label && typeof source.label === "string" ? source.label : "",
