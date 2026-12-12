@@ -201,14 +201,11 @@ class ArchiveService:
                 size = int(entry.get("size") or 0)
             except (TypeError, ValueError):
                 size = 0
-            # Prefer a lighter MP4 derivative: enough to stream on a phone,
-            # not the multi-gigabyte archival master.
+            # The smallest file that is still the whole film: on a thin line every
+            # megabyte of master is time spent buffering.
+            score = -size
             if lower.endswith((".mp4", ".m4v")):
-                score = 10 ** 15 - size
-            else:
-                score = 10 ** 12 - size
-            if "512kb" in fmt or "512kb" in lower or "mpeg4" in fmt:
-                score += 10 ** 13
+                score += 10 ** 12  # a browser plays these natively
             if size < 20 * 1024 * 1024:
                 score -= 10 ** 14
             if best is None or score > best[0]:
@@ -252,7 +249,9 @@ class ArchiveService:
         params = {
             "q": f'mediatype:(movies) AND title:("{title.strip()}")',
             "fl[]": ["identifier", "title", "year", "downloads"],
-            "rows": 8,
+            # A wide net: the exact film is often ranked below trailers, commentaries
+            # and re-uploads, and the exact title+year check below does the filtering.
+            "rows": 40,
             "page": 1,
             "output": "json",
         }
@@ -295,6 +294,7 @@ class ArchiveService:
                 "year": found_year,
                 "url": playable["url"],
                 "poster": THUMB_URL.format(identifier=ident),
+                "runtime_seconds": playable.get("length"),
             }
         return None
 

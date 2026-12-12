@@ -34,11 +34,13 @@ def title(media_type_slug: str, item_id: str):
     # If this exact film has a public-domain copy, it is the best answer: it plays
     # here, now, with no account. It goes first and it says so.
     free_copy = None
+    free_copy_runtime = None
     if kind == "movie" and not item_id.startswith("archive:"):
         archive = reg.get("org.wdalsir.archive")
         if archive is not None:
             match = archive.match_title(item.get("title"), item.get("year"))
             if match:
+                free_copy_runtime = match.get("runtime_seconds")
                 free_copy = {
                     "addon": "org.wdalsir.archive",
                     "name": "Internet Archive",
@@ -53,9 +55,25 @@ def title(media_type_slug: str, item_id: str):
                     "quality": "MP4",
                     "official": True,
                     "legal_note": "public_domain",
-                    "label": {"ar": "نسخة ملكية عامة", "en": "Public-domain copy"},
+                    "label": {
+                        "ar": "ملف مباشر — يحتاج اتصال سريع",
+                        "en": "Direct file — needs a fast connection",
+                    },
                 }
                 sources = [free_copy] + [s for s in sources if s.get("kind") != "video"]
+
+    # A public-domain film gets a YouTube upload first when one verifies: YouTube
+    # lowers its quality to fit the line, which a direct file cannot do.
+    is_public_domain = any(s.get("legal_note") == "public_domain" for s in sources)
+    if kind == "movie" and is_public_domain:
+        youtube = current_app.extensions["services"].get("youtube")
+        if youtube is not None:
+            runtime = item.get("runtime")
+            if not runtime and free_copy:
+                runtime = round((free_copy_runtime or 0) / 60) or None
+            found = youtube.full_film_sources(item.get("title"), item.get("year"), runtime)
+            if found:
+                sources = found + [s for s in sources if s.get("kind") != "embed"]
     languages = (request.args.get("langs") or "ar,en").strip()
     subtitles = reg.subtitles(kind, item_id, languages=languages)
 

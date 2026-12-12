@@ -8,6 +8,7 @@ from .archive import ArchiveService
 from .subtitles import OpenSubtitlesClient
 from .tmdb import TMDBClient
 from .watchmode import WatchmodeClient
+from .youtube import YouTubeService
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 
@@ -31,6 +32,10 @@ def build_services(config) -> dict:
             password=config.get("OPENSUBTITLES_PASSWORD", ""),
             timeout=config.get("HTTP_TIMEOUT", 12),
             cache_ttl=config.get("CACHE_TTL_SECONDS", 600),
+        ),
+        "youtube": YouTubeService(
+            timeout=config.get("HTTP_TIMEOUT", 12),
+            cache_ttl=config.get("CACHE_TTL_SECONDS", 600) * 6,
         ),
         "archive": ArchiveService(
             data_path=DATA_DIR / "sample_catalogue.json",

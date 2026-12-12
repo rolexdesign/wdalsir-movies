@@ -87,12 +87,19 @@ function sectionMarkup(row) {
     </section>`;
 }
 
-function playerMarkup({ url, poster, embed, fallback }) {
-  const body = embed
-    ? `<iframe src="${UI.attr(url)}" title="player"
-         allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>`
-    : `<video id="wd-player" class="wd-video" controls playsinline webkit-playsinline preload="metadata"
-         poster="${UI.attr(poster || "")}" src="${UI.attr(url)}">${t("player.unsupported")}</video>`;
+function playerMarkup({ url, poster, embed, fallback, videoId, altIds }) {
+  const isYouTube = !!videoId;
+  const body = isYouTube
+    ? `<div id="yt-slot" class="yt-slot"></div>
+       <div class="player-status" id="player-status" role="status" aria-live="polite">
+         <span class="ps-spin" aria-hidden="true"></span>
+         <span class="ps-text"><span id="ps-msg">${t("player.buffering")}</span></span>
+       </div>`
+    : embed
+      ? `<iframe src="${UI.attr(url)}" title="player"
+           allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>`
+      : `<video id="wd-player" class="wd-video" controls playsinline webkit-playsinline preload="metadata"
+           poster="${UI.attr(poster || "")}" src="${UI.attr(url)}">${t("player.unsupported")}</video>`;
   const status = embed
     ? ""
     : `<div class="player-status" id="player-status" role="status" aria-live="polite">
@@ -105,6 +112,14 @@ function playerMarkup({ url, poster, embed, fallback }) {
     <div class="player-shell">
       <div class="player-frame ${embed ? "is-embed" : "is-video"}">${body}${status}</div>
       <div class="player-bar">
+        <label class="quality">
+          <span>${t("player.quality")}</span>
+          <select id="player-quality" class="select select-sm">
+            <option value="auto">${t("player.qualityAuto")}</option>
+            <option value="saver">${t("player.qualitySaver")}</option>
+            <option value="best">${t("player.qualityBest")}</option>
+          </select>
+        </label>
         <a class="btn btn-ghost btn-sm" href="${UI.attr(fallback)}" target="_blank" rel="noopener">${t("player.openSource")} ↗</a>
         <button class="btn btn-primary btn-sm" data-action="close-modal">${t("player.close")}</button>
       </div>
@@ -158,6 +173,76 @@ function attachPlayerFeedback(video) {
   }, 15000);
 }
 
+/* ------------------------------------------------------------ youtube player */
+const Quality = {
+  get() {
+    return localStorage.getItem("wdalsir.quality") || (Net.small ? "saver" : "auto");
+  },
+  set(value) { localStorage.setItem("wdalsir.quality", value); },
+};
+
+function loadYouTubeApi() {
+  if (window.YT && window.YT.Player) return Promise.resolve(window.YT);
+  if (!window.__wdYtPromise) {
+    window.__wdYtPromise = new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("youtube api timeout")), 8000);
+      window.onYouTubeIframeAPIReady = () => {
+        clearTimeout(timer);
+        resolve(window.YT);
+      };
+      const tag = document.createElement("script");
+      tag.src = "https://www.youtube.com/iframe_api";
+      tag.onerror = () => { clearTimeout(timer); reject(new Error("youtube api blocked")); };
+      document.head.appendChild(tag);
+    });
+  }
+  return window.__wdYtPromise;
+}
+
+function mountYouTube(ids, quality) {
+  const slot = document.getElementById("yt-slot");
+  if (!slot || !ids.length) return;
+  const queue = ids.slice();
+  const fail = () => {
+    const next = queue.shift();
+    if (next) {
+      build(next);
+      return;
+    }
+    slot.innerHTML = `<div class="player-fail"><p>${t("player.noEmbed")}</p></div>`;
+    const status = document.getElementById("player-status");
+    if (status) status.classList.add("is-hidden");
+  };
+  const build = (videoId) => {
+    slot.innerHTML = '<div id="yt-player"></div>';
+    try {
+      const player = new window.YT.Player("yt-player", {
+        videoId,
+        playerVars: { autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1 },
+        events: {
+          onReady: (event) => {
+            const status = document.getElementById("player-status");
+            if (status) status.classList.add("is-hidden");
+            applyQuality(event.target, quality);
+            event.target.playVideo();
+          },
+          onError: () => fail(),
+        },
+      });
+      window.__wdPlayer = player;
+    } catch (error) {
+      fail();
+    }
+  };
+  build(queue.shift());
+}
+
+function applyQuality(player, quality) {
+  if (!player || !player.setPlaybackQuality) return;
+  const wanted = quality === "saver" ? "small" : quality === "best" ? "hd720" : "default";
+  try { player.setPlaybackQuality(wanted); } catch (error) { /* the player decides */ }
+}
+
 function openPlayer(trigger) {
   const kind = trigger.dataset.kind;
   const url = trigger.dataset.url;
@@ -168,12 +253,41 @@ function openPlayer(trigger) {
     UI.toast(t("player.pickService"));
     return;
   }
+  const videoId = trigger.dataset.video || "";
+  const altIds = (trigger.dataset.alts || "").split(",").filter(Boolean);
   UI.modal(playerMarkup({
     url,
     poster: trigger.dataset.poster,
     embed: kind === "embed",
     fallback: trigger.dataset.fallback || url,
+    videoId,
+    altIds,
   }));
+
+  const qualitySelect = document.getElementById("player-quality");
+  const quality = Quality.get();
+  if (qualitySelect) {
+    qualitySelect.value = quality;
+    qualitySelect.addEventListener("change", () => {
+      Quality.set(qualitySelect.value);
+      applyQuality(window.__wdPlayer, qualitySelect.value);
+    });
+  }
+
+  if (videoId) {
+    loadYouTubeApi()
+      .then(() => mountYouTube([videoId].concat(altIds), quality))
+      .catch(() => {
+        // No API: fall back to a plain embed of the first upload.
+        const slot = document.getElementById("yt-slot");
+        if (slot) {
+          slot.innerHTML = `<iframe src="${UI.attr(url)}" title="player"
+            allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+        }
+      });
+    return;
+  }
+
   const video = document.getElementById("wd-player");
   if (video) {
     attachPlayerFeedback(video);
@@ -213,6 +327,7 @@ function sourceMarkup(source) {
     ? `<button class="btn btn-sm btn-primary"
          data-action="play-source" data-url="${UI.attr(source.url)}" data-kind="${UI.attr(source.kind)}"
          data-poster="${UI.attr(source.poster || "")}" data-name="${UI.attr(source.name || "")}"
+         data-video="${UI.attr(source.video_id || "")}" data-alts="${UI.attr((source.alt_video_ids || []).join(","))}"
          data-fallback="${UI.attr(source.fallback || source.url)}">${t("title.play")}</button>`
     : `<a class="btn btn-sm btn-ghost" href="${UI.attr(source.url)}" target="_blank" rel="noopener">${t("title.open")} ↗</a>`;
   return `
@@ -356,8 +471,11 @@ async function viewTitle(type, id) {
   const outside = data.sources.filter((source) => !(source.kind === "video" || source.kind === "embed"));
   const freeOutside = outside.filter((source) => source.access === "free_no_account" || source.access === "free_ads");
   const paidOutside = outside.filter((source) => !(source.access === "free_no_account" || source.access === "free_ads"));
+  const noInSite = data.sources.length && !inSiteSources.length
+    ? `<div class="inline-note">${t("title.noInSite")}</div>`
+    : "";
   const sources = data.sources.length
-    ? `${inSiteSources.length
+    ? `${noInSite}${inSiteSources.length
         ? `<div class="source-group"><h4>${t("title.watchHere")}</h4>${inSiteSources.map(sourceMarkup).join("")}</div>`
         : ""}
        ${freeOutside.length
