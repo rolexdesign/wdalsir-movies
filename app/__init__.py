@@ -57,12 +57,14 @@ def create_app(config_object: type = Config) -> Flask:
         if candidate.is_file():
             # Fonts, CSS and JS rarely change and are the heaviest part of the shell,
             # so let the phone keep them. HTML always revalidates.
-            long_lived = path.endswith((".woff2", ".woff", ".css", ".js", ".svg", ".png", ".jpg", ".webp"))
-            response = send_from_directory(
-                str(FRONTEND_DIR), path, max_age=31536000 if long_lived else 0
-            )
+            # Fonts and artwork never change under the same name, so they can live
+            # forever in the cache. Code keeps a short life so a deploy is not
+            # invisible behind a year-old copy, and the tags carry a version too.
+            immutable = path.endswith((".woff2", ".woff", ".svg", ".png", ".jpg", ".webp", ".ico"))
+            max_age = 31536000 if immutable else 3600
+            response = send_from_directory(str(FRONTEND_DIR), path, max_age=max_age)
             response.headers["Cache-Control"] = (
-                "public, max-age=31536000, immutable" if long_lived else "no-cache"
+                "public, max-age=31536000, immutable" if immutable else "public, max-age=3600"
             )
             return response
         if path.startswith("api/"):
