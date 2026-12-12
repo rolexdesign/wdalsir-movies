@@ -50,10 +50,29 @@ ACCESS_LABELS = {
 PAID = {"sub", "tve", "rent", "buy"}
 
 
+# Links that are not a page for this film: a live channel, a search, a shop front.
+GENERIC_URL_HINTS = ("tv.youtube.com/browse/", "youtube.com/results", "/search?query=")
+
+
+def is_title_link(url: str) -> bool:
+    lowered = url.lower()
+    if any(hint in lowered for hint in GENERIC_URL_HINTS):
+        return False
+    path = lowered.split("://", 1)[-1].split("/", 1)
+    return len(path) > 1 and len(path[1].strip("/")) > 0
+
+
+def normalize_name(name: str) -> str:
+    value = (name or "").strip().lower()
+    for suffix in (" tv", " free", " plus", "+", " (via amazon prime)", " (via hulu)"):
+        value = value.replace(suffix, "")
+    return value.strip()
+
+
 def classify(name: str, source_type: str) -> str:
     """Turn a Watchmode source row into the access a person cares about."""
     if source_type == "free":
-        return "free_ads" if (name or "").strip().lower() in AD_SUPPORTED else "free_no_account"
+        return "free_ads" if normalize_name(name) in AD_SUPPORTED else "free_no_account"
     if source_type in ("sub", "tve", "rent", "buy"):
         return source_type
     return "sub"
@@ -113,7 +132,7 @@ class WatchmodeClient:
             # Only a link that lands on this title counts. A service homepage is
             # not a source: it makes people hunt for the film themselves.
             url = (row.get("web_url") or "").strip()
-            if not url.startswith("http"):
+            if not url.startswith("http") or not is_title_link(url):
                 continue
             kind = row.get("type") or "sub"
             access = classify(name, kind)
