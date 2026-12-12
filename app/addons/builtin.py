@@ -60,6 +60,8 @@ class ArchiveAddon(Addon):
         return self.service.meta(item_id)
 
     def streams(self, media_type: str, item_id: str, **params) -> list[dict]:
+        if not item_id.startswith("archive:"):
+            return []
         return self.service.streams(item_id)
 
 
