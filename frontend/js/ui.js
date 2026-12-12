@@ -1,4 +1,19 @@
 /* Small rendering helpers: cards, rows, states, toasts and the modal. */
+const Net = {
+  /* Phones on a thin line (or with data saver on) get the next size down. */
+  small: (() => {
+    try {
+      const c = navigator.connection || {};
+      return !!c.saveData || /(^|-)2g$|^3g$/.test(String(c.effectiveType || ""));
+    } catch (error) {
+      return false;
+    }
+  })(),
+  pick(url) {
+    return Net.small ? UI.small(url) : url;
+  },
+};
+
 const UI = {
   esc(value) {
     return String(value ?? "")
@@ -10,6 +25,14 @@ const UI = {
   },
 
   attr(value) { return UI.esc(value); },
+
+  /* The same artwork at the next size down, for phones. */
+  small(url) {
+    return String(url || "")
+      .replace("/img/tmdb/w780/", "/img/tmdb/w342/")
+      .replace("/img/tmdb/w500/", "/img/tmdb/w185/")
+      .replace("/img/tmdb/w342/", "/img/tmdb/w185/");
+  },
 
   mediaLabel(type) { return t(`media.${type || "movie"}`); },
 
@@ -27,7 +50,7 @@ const UI = {
       <a class="card" href="${href}" data-card-id="${UI.attr(item.id)}">
         <div class="card-poster">
           <div class="poster-fallback" aria-hidden="true"><span>${UI.esc(item.title)}</span></div>
-          ${item.poster ? `<img class="card-img" src="${UI.attr(item.poster)}" alt="${UI.attr(item.title)}"
+          ${item.poster ? `<img class="card-img" src="${UI.attr(Net.pick(item.poster))}" alt="${UI.attr(item.title)}"
               width="342" height="513" loading="lazy" decoding="async"
               onload="this.classList.add('is-loaded')" onerror="this.remove()">` : ""}
           ${rating ? `<span class="card-rating">★ ${rating}</span>` : ""}

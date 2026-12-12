@@ -48,14 +48,14 @@ def home():
                         "media_type": kind,
                         "category": category,
                         "addon": result.get("addon"),
-                        "items": result["items"][:12],
+                        "items": result["items"][:10],
                     }
                 )
     free_row = None
     archive = registry_.get("org.wdalsir.archive")
     if archive:
         try:
-            free = archive.catalog("movie", "popular", page=1, per_page=18)
+            free = archive.catalog("movie", "popular", page=1, per_page=10)
         except Exception:  # pragma: no cover - defensive
             free = {"items": []}
         if free.get("items"):

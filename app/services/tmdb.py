@@ -10,7 +10,8 @@ from .http import ProviderError, request_json
 log = logging.getLogger(__name__)
 
 API = "https://api.themoviedb.org/3"
-IMAGE_BASE = "https://image.tmdb.org/t/p"
+# Artwork is served from our own /img route so a phone makes one connection, to us.
+IMAGE_BASE = "/img/tmdb"
 
 LANGUAGE_MAP = {"ar": "ar-SA", "en": "en-US"}
 MEDIA_MAP = {"movie": "movie", "series": "tv", "anime": "tv"}

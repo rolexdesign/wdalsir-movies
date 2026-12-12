@@ -21,7 +21,7 @@ SEARCH_API = "https://archive.org/advancedsearch.php"
 METADATA_API = "https://archive.org/metadata"
 EMBED_URL = "https://archive.org/embed/{identifier}"
 DETAILS_URL = "https://archive.org/details/{identifier}"
-THUMB_URL = "https://archive.org/services/img/{identifier}"
+THUMB_URL = "/img/archive/{identifier}"
 
 CATEGORY_SORTS = {
     "trending": "downloads",

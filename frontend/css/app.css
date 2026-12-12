@@ -136,6 +136,7 @@ input, select, button { font-size: 1rem; }
   box-shadow: var(--shadow);
 }
 .hero-bg { position: absolute; inset: 0; background: linear-gradient(140deg, #241018, #0b0b11); transform: scale(1.02); }
+.hero-bg picture, .title-backdrop picture, .title-poster picture { display: block; width: 100%; height: 100%; }
 .hero-bg img { width: 100%; height: 100%; object-fit: cover; object-position: center 30%; display: block; }
 .hero-bg::after {
   content: ""; position: absolute; inset: 0;
@@ -225,6 +226,12 @@ html[dir="ltr"] .hero-bg::after {
   transition: opacity .3s ease, transform .35s ease;
 }
 .card-poster .card-img.is-loaded { opacity: 1; }
+.card-poster .poster-fallback::after {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(100deg, transparent 20%, rgba(255,255,255,.05) 40%, transparent 60%);
+  animation: poster-shimmer 1.8s ease-in-out infinite;
+}
+@keyframes poster-shimmer { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
 .card-poster .poster-fallback {
   position: absolute; inset: 0; z-index: 0; display: grid; place-items: center; text-align: center;
   padding: 14px; font-size: .85rem; color: #8f8fa3; font-weight: 700; line-height: 1.4;
@@ -632,6 +639,8 @@ html[dir="ltr"] .part-title { text-align: left; }
   color: #a9a9bd; font-weight: 700;
 }
 .section-sub { margin: -6px 0 14px; }
+/* Rows below the first screen are laid out lazily: less to paint on a slow phone. */
+.section { content-visibility: auto; contain-intrinsic-size: 1px 420px; }
 .wd-video { position: absolute; inset: 0; width: 100%; height: 100%; background: #000; object-fit: contain; }
 .player-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; }
 .player-bar .btn { height: 48px; padding: 0 22px; font-size: .95rem; border-radius: 14px; }

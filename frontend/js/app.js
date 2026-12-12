@@ -53,8 +53,11 @@ function heroMarkup(item) {
   return `
     <section class="hero">
       <div class="hero-bg">${item.backdrop || item.poster
-        ? `<img src="${UI.attr(item.backdrop || item.poster)}" alt="" width="780" height="439"
-             fetchpriority="high" decoding="async">`
+        ? `<picture>
+             <source media="(min-width: 720px)" srcset="${UI.attr(item.backdrop || item.poster)}">
+             <img src="${UI.attr(UI.small(item.backdrop || item.poster))}" alt="" width="342" height="192"
+               fetchpriority="high" decoding="async">
+           </picture>`
         : ""}</div>
       <div class="hero-content">
         <span class="hero-badge">${t("home.badge")} · ${UI.mediaLabel(item.type)}</span>
@@ -385,12 +388,19 @@ async function viewTitle(type, id) {
   return `
     <section class="title-hero">
       <div class="title-backdrop">${item.backdrop || item.poster
-        ? `<img src="${UI.attr(item.backdrop || item.poster)}" alt="" width="780" height="439" fetchpriority="high" decoding="async">`
+        ? `<picture>
+             <source media="(min-width: 720px)" srcset="${UI.attr(item.backdrop || item.poster)}">
+             <img src="${UI.attr(UI.small(item.backdrop || item.poster))}" alt="" width="342" height="192"
+               fetchpriority="high" decoding="async">
+           </picture>`
         : ""}</div>
       <div class="title-inner">
         <div class="title-poster">${item.poster
-          ? `<img src="${UI.attr(item.poster)}" alt="${UI.attr(item.title)}" width="500" height="750" decoding="async"
-               onerror="this.remove()">`
+          ? `<picture>
+               <source media="(min-width: 720px)" srcset="${UI.attr(item.poster)}">
+               <img src="${UI.attr(UI.small(item.poster))}" alt="${UI.attr(item.title)}" width="185" height="278"
+                 decoding="async" onerror="this.remove()">
+             </picture>`
           : ""}</div>
         <div class="title-main">
           <h1 class="title-name" dir="auto">${UI.esc(item.title)}</h1>
