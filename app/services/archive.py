@@ -217,6 +217,10 @@ class ArchiveService:
             return {}
         entry = best[1]
         name = str(entry.get("name"))
+        try:
+            length = float((payload.get("metadata") or {}).get("length") or entry.get("length") or 0)
+        except (TypeError, ValueError):
+            length = 0.0
         return {
             # Direct from archive.org: the browser streams and seeks it natively.
             # /api/stream/<id>/<file> relays the same file for networks where the
@@ -225,6 +229,7 @@ class ArchiveService:
             "relay_url": f"/api/stream/{quote(identifier)}/{quote(name)}",
             "file": name,
             "size": int(entry.get("size") or 0) or None,
+            "length": length or None,
             "format": entry.get("format"),
         }
 
@@ -268,6 +273,10 @@ class ArchiveService:
             playable = self.playable_file(ident)
             if not playable.get("url"):
                 continue
+            if not self._is_feature(playable):
+                # A three-minute clip that happens to share the title is not the film.
+                log.info("archive match %s for %r is too short to be the film", ident, title)
+                continue
             return {
                 "identifier": ident,
                 "title": doc.get("title"),
@@ -276,6 +285,15 @@ class ArchiveService:
                 "poster": THUMB_URL.format(identifier=ident),
             }
         return None
+
+    @staticmethod
+    def _is_feature(playable: dict) -> bool:
+        """Long enough to be a film rather than a trailer or a clip."""
+        length = playable.get("length") or 0
+        size = playable.get("size") or 0
+        if length:
+            return float(length) >= 2400  # 40 minutes
+        return int(size) >= 120 * 1024 * 1024
 
     def streams(self, item_id: str) -> list[dict]:
         ident = self.identifier(item_id)
