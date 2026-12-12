@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import logging
 from pathlib import Path
+from urllib.parse import quote
 
 from .cache import TTLCache
 from .http import ProviderError, request_json
@@ -175,9 +176,68 @@ class ArchiveService:
         return {"runtime": runtime, "description": (description or "")[:1200]}
 
     # --- streams -------------------------------------------------------
+    def playable_file(self, identifier: str) -> dict:
+        """The best direct video file for an archive item (empty dict when none)."""
+        try:
+            return self.cache.get_or_set(
+                f"archive:playable:{identifier}", lambda: self._resolve_playable(identifier)
+            )
+        except ProviderError:
+            return {}
+
+    def _resolve_playable(self, identifier: str) -> dict:
+        payload = request_json("GET", f"{METADATA_API}/{identifier}", self.provider, timeout=self.timeout)
+        best: tuple[int, dict] | None = None
+        for entry in payload.get("files") or []:
+            name = str(entry.get("name") or "")
+            lower = name.lower()
+            if not lower.endswith((".mp4", ".m4v", ".webm", ".ogv")):
+                continue
+            if "thumb" in lower or "sample" in lower or lower.endswith(".gif"):
+                continue
+            fmt = str(entry.get("format") or "").lower()
+            try:
+                size = int(entry.get("size") or 0)
+            except (TypeError, ValueError):
+                size = 0
+            score = size
+            if lower.endswith((".mp4", ".m4v")):
+                score += 10 ** 12
+            if "h.264" in fmt or "512kb" in fmt or "mpeg4" in fmt:
+                score += 10 ** 11
+            if best is None or score > best[0]:
+                best = (score, entry)
+        if not best:
+            return {}
+        entry = best[1]
+        name = str(entry.get("name"))
+        return {
+            "url": f"https://archive.org/download/{quote(identifier)}/{quote(name)}",
+            "file": name,
+            "size": int(entry.get("size") or 0) or None,
+            "format": entry.get("format"),
+        }
+
     def streams(self, item_id: str) -> list[dict]:
         ident = self.identifier(item_id)
-        return [
+        sources: list[dict] = []
+        playable = self.playable_file(ident)
+        if playable.get("url"):
+            sources.append(
+                {
+                    "addon": "org.wdalsir.archive",
+                    "name": "Internet Archive",
+                    "kind": "video",
+                    "url": playable["url"],
+                    "mime": "video/mp4",
+                    "poster": THUMB_URL.format(identifier=ident),
+                    "label": {"ar": "تشغيل مباشر", "en": "Play directly"},
+                    "quality": "MP4",
+                    "official": True,
+                    "legal_note": "public_domain",
+                }
+            )
+        sources.append(
             {
                 "addon": "org.wdalsir.archive",
                 "name": "Internet Archive",
@@ -187,7 +247,9 @@ class ArchiveService:
                 "quality": None,
                 "official": True,
                 "legal_note": "public_domain",
-            },
+            }
+        )
+        sources.append(
             {
                 "addon": "org.wdalsir.archive",
                 "name": "Internet Archive",
@@ -197,7 +259,8 @@ class ArchiveService:
                 "official": True,
                 "legal_note": "public_domain",
             },
-        ]
+        )
+        return sources
 
     # --- optional live search ------------------------------------------
     def search_live(self, query: str, rows: int = 12) -> list[dict]:

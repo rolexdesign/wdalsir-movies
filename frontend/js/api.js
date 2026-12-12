@@ -26,11 +26,15 @@ const Api = (() => {
     if (pid) headers["X-Profile-Id"] = pid;
     if (body) headers["Content-Type"] = "application/json";
 
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 20000);
     let response;
     try {
-      response = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined });
+      response = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined, signal: controller.signal });
     } catch (error) {
-      throw new Error(t("toast.offline"));
+      throw new Error(error && error.name === "AbortError" ? t("toast.timeout") : t("toast.offline"));
+    } finally {
+      clearTimeout(timer);
     }
 
     let payload = null;

@@ -79,7 +79,48 @@ function sectionMarkup(row) {
     </section>`;
 }
 
+function playerMarkup({ url, poster, embed, fallback }) {
+  const body = embed
+    ? `<iframe src="${UI.attr(url)}" title="player"
+         allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>`
+    : `<video id="wd-player" class="wd-video" controls playsinline webkit-playsinline preload="auto"
+         poster="${UI.attr(poster || "")}" src="${UI.attr(url)}">${t("player.unsupported")}</video>`;
+  return `
+    <div class="player-shell">
+      <div class="player-frame ${embed ? "is-embed" : "is-video"}">${body}</div>
+      <div class="player-bar">
+        <a class="btn btn-ghost btn-sm" href="${UI.attr(fallback)}" target="_blank" rel="noopener">${t("player.openSource")} ↗</a>
+        <button class="btn btn-primary btn-sm" data-action="close-modal">${t("player.close")}</button>
+      </div>
+      <p class="player-hint muted small">${t("player.hint")}</p>
+    </div>`;
+}
+
+function openPlayer(trigger) {
+  const kind = trigger.dataset.kind;
+  const url = trigger.dataset.url;
+  if (kind !== "video" && kind !== "embed") {
+    window.open(url, "_blank", "noopener");
+    return;
+  }
+  UI.modal(playerMarkup({
+    url,
+    poster: trigger.dataset.poster,
+    embed: kind === "embed",
+    fallback: trigger.dataset.fallback || url,
+  }));
+  const video = document.getElementById("wd-player");
+  if (video) {
+    video.addEventListener("error", () => {
+      UI.toast(t("player.error"), "err");
+    });
+    const started = video.play();
+    if (started && started.catch) started.catch(() => {});
+  }
+}
+
 function sourceMarkup(source) {
+  const inPlatform = source.kind === "video" || source.kind === "embed";
   const typeLabel = source.source_type ? t(`title.${source.source_type}`) : "";
   const sub = [
     typeLabel,
@@ -89,10 +130,12 @@ function sourceMarkup(source) {
   ]
     .filter(Boolean)
     .join(" · ");
-  const badge = source.kind === "embed"
-    ? `<span class="tag on">${t("title.embed")}</span>`
-    : `<span class="tag">${t("title.external")}</span>`;
-  const action = source.kind === "embed" ? t("title.play") : t("title.open");
+  const badge = source.kind === "video"
+    ? `<span class="tag on">${t("title.direct")}</span>`
+    : source.kind === "embed"
+      ? `<span class="tag on">${t("title.embed")}</span>`
+      : `<span class="tag">${t("title.external")}</span>`;
+  const action = inPlatform ? t("title.play") : t("title.open");
   return `
     <div class="source-item">
       <div class="source-icon">${source.kind === "embed" ? "▶" : "↗"}</div>
@@ -100,8 +143,10 @@ function sourceMarkup(source) {
         <div class="source-name">${UI.esc(source.name)} ${badge}</div>
         <div class="source-sub">${UI.esc(sub)}</div>
       </div>
-      <button class="btn btn-sm ${source.kind === "embed" ? "btn-primary" : "btn-ghost"}"
-        data-action="play-source" data-url="${UI.attr(source.url)}" data-kind="${UI.attr(source.kind)}">${action}</button>
+      <button class="btn btn-sm ${inPlatform ? "btn-primary" : "btn-ghost"}"
+        data-action="play-source" data-url="${UI.attr(source.url)}" data-kind="${UI.attr(source.kind)}"
+        data-poster="${UI.attr(source.poster || "")}" data-name="${UI.attr(source.name || "")}"
+        data-fallback="${UI.attr(source.fallback || source.url)}">${action}</button>
     </div>`;
 }
 
@@ -572,14 +617,7 @@ document.addEventListener("click", async (event) => {
     return;
   }
   if (action === "play-source") {
-    const url = trigger.dataset.url;
-    if (trigger.dataset.kind === "embed") {
-      UI.modal(`<div class="player-frame"><iframe src="${UI.attr(url)}" title="player"
-          allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>
-        <button class="btn btn-ghost btn-sm" data-action="close-modal" style="margin-top:12px">✕</button>`);
-    } else {
-      window.open(url, "_blank", "noopener");
-    }
+    openPlayer(trigger);
     return;
   }
   if (action === "copy-link") {

@@ -149,7 +149,7 @@ class AddonRegistry:
                 log.info("stream addon %s failed: %s", addon.id, exc.message)
             except Exception:  # pragma: no cover
                 log.exception("stream addon %s crashed", addon.id)
-        order = {"embed": 0, "link": 1}
+        order = {"video": 0, "embed": 1, "link": 2}
         out.sort(key=lambda s: order.get(s.get("kind"), 9))
         return out
 
